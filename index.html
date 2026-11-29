@@ -308,19 +308,72 @@
     } catch (err) { console.error(err); }
   }
 
+  /* ---------- sending transactions safely ---------- */
+  const HASH_RE = /^0x[0-9a-fA-F]{64}$/;
+  const txLink = (hash, text) => '<a href="https://basescan.org/tx/' + hash + '" target="_blank">' + text + "</a>";
+  const shortHash = (h) => h.slice(0, 10) + "..." + h.slice(-8);
+  const rawText = (res) => { try { return typeof res === "string" ? res : JSON.stringify(res); } catch (e) { return String(res); } };
+
+  function extractHash(res) {
+    if (typeof res === "string" && HASH_RE.test(res)) return res;
+    if (res && typeof res === "object") {
+      const c = res.hash || res.transactionHash || res.txHash;
+      if (typeof c === "string" && HASH_RE.test(c)) return c;
+    }
+    return null;
+  }
+
+  /* Looks for the receipt in the wallet's own node and in the public Base node, for up to 3 minutes. */
+  async function waitForReceipt(hash, timeoutMs) {
+    const until = Date.now() + (timeoutMs || 180000);
+    while (Date.now() < until) {
+      try {
+        const rc = await walletProvider.request({ method: "eth_getTransactionReceipt", params: [hash] });
+        if (rc) return rc;
+      } catch (e) {}
+      try {
+        const rc2 = await readProvider.getTransactionReceipt(hash);
+        if (rc2) return rc2;
+      } catch (e) {}
+      await sleep(2500);
+    }
+    return null;
+  }
+  const receiptOk = (rc) => !!rc && (rc.status === 1 || rc.status === 1n || rc.status === "0x1");
+
+  async function submitTx(params, setMsg, prefix) {
+    const res = await walletProvider.request({ method: "eth_sendTransaction", params: [params] });
+    const hash = extractHash(res);
+    if (!hash) {
+      throw new Error("The wallet did not return a normal transaction hash (got: " + rawText(res).slice(0, 80) + "). Check the Activity tab of your wallet.");
+    }
+    setMsg(prefix + " " + txLink(hash, shortHash(hash)), "pending");
+    const rc = await waitForReceipt(hash);
+    return { hash: hash, rc: rc };
+  }
+
+  async function ensureBase() {
+    const id = await walletProvider.request({ method: "eth_chainId" });
+    if (String(id).toLowerCase() !== BASE_CHAIN_ID) await switchToBase();
+  }
+
   async function sendGM() {
+    if (!walletProvider || !userAddress) { setStatus("Connect a wallet first.", "err"); return; }
     try {
+      await ensureBase();
       setStatus("Opening wallet...", "pending");
       const data = contract.interface.encodeFunctionData("sayGM");
-      const hash = await walletProvider.request({
-        method: "eth_sendTransaction",
-        params: [{ from: userAddress, to: CONTRACT_ADDRESS, data: data }]
-      });
-      setStatus('Pending... <a href="https://basescan.org/tx/' + hash + '" target="_blank">View on Basescan</a>', "pending");
-      await readProvider.waitForTransaction(hash);
-      setStatus('Done! <a href="https://basescan.org/tx/' + hash + '" target="_blank">View on Basescan</a>', "ok");
-      await loadMyCounts();
+      const out = await submitTx({ from: userAddress, to: CONTRACT_ADDRESS, data: data }, setStatus, "Pending...");
+      if (!out.rc) {
+        setStatus("Still pending after 3 minutes. Check the Activity tab of your wallet. " + txLink(out.hash, "View transaction"), "pending");
+      } else if (!receiptOk(out.rc)) {
+        setStatus("The transaction failed. " + txLink(out.hash, "View transaction"), "err");
+      } else {
+        setStatus("Done! " + txLink(out.hash, "View on Basescan"), "ok");
+        await loadMyCounts();
+      }
     } catch (err) {
+      console.error(err);
       setStatus("Failed: " + (err.shortMessage || err.message), "err");
     }
   }
@@ -685,7 +738,6 @@
   const IFACE = new ethers.Interface(ABI);
   let templateInit = null;
   const setDeployMsg = (msg, cls) => { $("deployMsg").innerHTML = msg; $("deployMsg").className = cls || ""; };
-  const txLink = (hash, text) => '<a href="https://basescan.org/tx/' + hash + '" target="_blank">' + text + "</a>";
 
   async function findCreationTx() {
     if (TEMPLATE_CREATION_TX) return TEMPLATE_CREATION_TX;
@@ -784,11 +836,6 @@
     });
   }
 
-  async function ensureBase() {
-    const id = await walletProvider.request({ method: "eth_chainId" });
-    if (String(id).toLowerCase() !== BASE_CHAIN_ID) await switchToBase();
-  }
-
   async function deployContract() {
     if (!walletProvider || !userAddress) { setDeployMsg("Connect a wallet first.", "err"); return; }
     $("deployBtn").disabled = true;
@@ -797,18 +844,19 @@
       const code = await getTemplateInitCode();
       await ensureBase();
       setDeployMsg("Confirm the deployment in your wallet...", "pending");
-      const hash = await walletProvider.request({
-        method: "eth_sendTransaction",
-        params: [{ from: userAddress, data: code }]
-      });
-      setDeployMsg("Deploying... " + txLink(hash, "View transaction"), "pending");
-      const rc = await readProvider.waitForTransaction(hash);
-      if (!rc || rc.status !== 1 || !rc.contractAddress) throw new Error("The deployment transaction failed.");
-      const list = loadDeployed();
-      list.unshift({ a: rc.contractAddress, t: Date.now() });
-      saveDeployed(list);
-      renderDeployList();
-      setDeployMsg('Deployed! <a href="https://basescan.org/address/' + rc.contractAddress + '" target="_blank">View your contract</a>', "ok");
+      const out = await submitTx({ from: userAddress, data: code }, setDeployMsg, "Deploying...");
+      if (!out.rc) {
+        setDeployMsg("Still pending after 3 minutes. Check the Activity tab of your wallet. " + txLink(out.hash, "View transaction"), "pending");
+      } else if (!receiptOk(out.rc) || !out.rc.contractAddress) {
+        throw new Error("The deployment transaction failed.");
+      } else {
+        const addr = out.rc.contractAddress;
+        const list = loadDeployed();
+        list.unshift({ a: addr, t: Date.now() });
+        saveDeployed(list);
+        renderDeployList();
+        setDeployMsg('Deployed! <a href="https://basescan.org/address/' + addr + '" target="_blank">View your contract</a>', "ok");
+      }
     } catch (err) {
       console.error(err);
       setDeployMsg("Failed: " + (err.shortMessage || err.message), "err");
@@ -821,13 +869,14 @@
     try {
       await ensureBase();
       setDeployMsg("Opening wallet...", "pending");
-      const hash = await walletProvider.request({
-        method: "eth_sendTransaction",
-        params: [{ from: userAddress, to: addr, data: IFACE.encodeFunctionData("sayGM") }]
-      });
-      setDeployMsg("Pending... " + txLink(hash, "View transaction"), "pending");
-      await readProvider.waitForTransaction(hash);
-      setDeployMsg("Done! " + txLink(hash, "View transaction"), "ok");
+      const out = await submitTx({ from: userAddress, to: addr, data: IFACE.encodeFunctionData("sayGM") }, setDeployMsg, "Pending...");
+      if (!out.rc) {
+        setDeployMsg("Still pending after 3 minutes. Check the Activity tab of your wallet. " + txLink(out.hash, "View transaction"), "pending");
+      } else if (!receiptOk(out.rc)) {
+        setDeployMsg("The transaction failed. " + txLink(out.hash, "View transaction"), "err");
+      } else {
+        setDeployMsg("Done! " + txLink(out.hash, "View transaction"), "ok");
+      }
     } catch (err) {
       console.error(err);
       setDeployMsg("Failed: " + (err.shortMessage || err.message), "err");
