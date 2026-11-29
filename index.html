@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GM GN on Base</title>
+<title>GM on Base</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; padding: 24px 16px 48px; font-family: Arial, Helvetica, sans-serif; background: #e8f0ff; color: #0f172a; }
@@ -32,9 +32,6 @@
   #status.pending, #walletMsg.pending, #deployMsg.pending { color: #d97706; }
   #status.err, #walletMsg.err, #deployMsg.err { color: #dc2626; }
   a { color: #0041cc; }
-  .row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #c9d8f7; font-size: 15px; }
-  .row:last-child { border-bottom: none; }
-  .row.me { font-weight: bold; color: #0052ff; }
   .dep-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #c9d8f7; font-size: 15px; }
   .dep-row:last-child { border-bottom: none; }
   .muted { color: #4a5878; font-size: 14px; text-align: center; }
@@ -52,8 +49,8 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>GM / GN on Base</h1>
-  <p class="sub">Say GM or GN onchain</p>
+  <h1>GM on Base</h1>
+  <p class="sub">Say GM onchain</p>
 
   <div class="card center">
     <button id="connectBtn">Connect Wallet</button>
@@ -61,11 +58,10 @@
     <button id="disconnectBtn" class="secondary" style="display:none;">Disconnect</button>
     <div class="btn-row" style="margin-top:16px;">
       <button id="gmBtn" disabled>Say GM</button>
-      <button id="gnBtn" disabled>Say GN</button>
     </div>
-    <div class="grid" style="margin-top:20px;">
-      <div class="stat"><div class="num" id="myGm">-</div><div class="label">Your GM</div></div>
-      <div class="stat"><div class="num" id="myGn">-</div><div class="label">Your GN</div></div>
+    <div class="stat" style="margin-top:20px;">
+      <div class="num" id="myGm">-</div>
+      <div class="label">Your GM</div>
     </div>
     <div id="status" style="margin-top:14px;"></div>
   </div>
@@ -94,28 +90,13 @@
   </div>
 
   <div class="card">
-    <h2>Deploy a contract</h2>
-    <p class="muted" style="margin:0 0 12px;">Deploy your own GM/GN smart contract on Base with one click. You pay only the network gas, usually a few cents.</p>
+    <h2>Deploy Your Smart Contract</h2>
     <div class="center"><button id="deployBtn" disabled>Deploy contract</button></div>
     <div id="deployMsg" style="margin-top:12px;"></div>
     <div style="margin-top:8px;">
       <div class="label" style="margin-bottom:6px;">Your deployed contracts</div>
       <div id="deployList" class="muted"></div>
     </div>
-  </div>
-
-  <div class="card">
-    <h2>Global stats</h2>
-    <div class="grid">
-      <div class="stat"><div class="num" id="totalGm">-</div><div class="label">Total GM</div></div>
-      <div class="stat"><div class="num" id="totalGn">-</div><div class="label">Total GN</div></div>
-    </div>
-    <div class="stat" style="margin-top:16px;"><div class="num" id="totalUsers">-</div><div class="label">Unique users</div></div>
-  </div>
-
-  <div class="card">
-    <h2>Leaderboard (top 5 GM)</h2>
-    <div id="board" class="muted">Loading...</div>
   </div>
 
   <p class="muted"><a id="contractLink" target="_blank">View contract on Basescan</a></p>
@@ -132,15 +113,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
 <script>
   const CONTRACT_ADDRESS = "0xC26B5505630163c96C0aB9a584d990ABe4F63AAa".toLowerCase();
-  const DEPLOY_BLOCK = 61800000;
   const BASE_CHAIN_ID = "0x2105";
   const ABI = [
     "function sayGM()",
-    "function sayGN()",
-    "function gmCount(address) view returns (uint256)",
-    "function gnCount(address) view returns (uint256)",
-    "event GMSent(address indexed user, uint256 time)",
-    "event GNSent(address indexed user, uint256 time)"
+    "function gmCount(address) view returns (uint256)"
   ];
   const RPCS = [
     "https://base-rpc.publicnode.com",
@@ -148,11 +124,6 @@
     "https://base.drpc.org"
   ];
 
-  const TOPIC_GM = ethers.id("GMSent(address,uint256)");
-  const TOPIC_GN = ethers.id("GNSent(address,uint256)");
-  const CHUNK = 9000;
-  const PARALLEL = 4;
-  const CACHE_KEY = "gmgn_stats_v2_" + DEPLOY_BLOCK + "_" + CONTRACT_ADDRESS;
   const WALLET_KEY = "gmgn_last_wallet";
 
   const $ = (id) => document.getElementById(id);
@@ -204,92 +175,6 @@
   }
   function closeModal() { $("modal").style.display = "none"; }
 
-  /* ---------- GM/GN stats ---------- */
-  let statsData = { lastBlock: null, gmTotal: 0, gnTotal: 0, gmMap: {}, users: {} };
-  let statsRunning = false;
-
-  function loadCache() {
-    try {
-      const raw = localStorage.getItem(CACHE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch (e) {}
-    return null;
-  }
-
-  function saveCache(data) {
-    try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) {}
-  }
-
-  function renderStats(data) {
-    if (data.lastBlock === null) return;
-    $("totalGm").textContent = data.gmTotal;
-    $("totalGn").textContent = data.gnTotal;
-    $("totalUsers").textContent = Object.keys(data.users).length;
-    const top = Object.entries(data.gmMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    if (top.length === 0) { $("board").className = "muted"; $("board").textContent = "No GM yet. Be the first."; return; }
-    $("board").className = "";
-    $("board").innerHTML = top.map((e, i) => {
-      const me = userAddress && e[0] === userAddress.toLowerCase() ? " me" : "";
-      return '<div class="row' + me + '"><span>' + (i + 1) + ". " + e[0].slice(0, 6) + "..." + e[0].slice(-4) + "</span><span>" + e[1] + "</span></div>";
-    }).join("");
-  }
-
-  async function scanRange(p, from, to, data) {
-    const ranges = [];
-    for (let s = from; s <= to; s += CHUNK) ranges.push([s, Math.min(s + CHUNK - 1, to)]);
-    for (let i = 0; i < ranges.length; i += PARALLEL) {
-      const batch = ranges.slice(i, i + PARALLEL);
-      const results = await Promise.all(batch.map((r) => p.getLogs({
-        address: CONTRACT_ADDRESS,
-        fromBlock: r[0],
-        toBlock: r[1],
-        topics: [[TOPIC_GM, TOPIC_GN]]
-      })));
-      results.forEach((logs) => logs.forEach((l) => {
-        const user = ("0x" + l.topics[1].slice(26)).toLowerCase();
-        data.users[user] = true;
-        if (l.topics[0] === TOPIC_GM) {
-          data.gmTotal++;
-          data.gmMap[user] = (data.gmMap[user] || 0) + 1;
-        } else {
-          data.gnTotal++;
-        }
-      }));
-      data.lastBlock = batch[batch.length - 1][1];
-      saveCache(data);
-      renderStats(data);
-    }
-  }
-
-  async function loadStats() {
-    if (statsRunning) { renderStats(statsData); return; }
-    statsRunning = true;
-    const cached = loadCache();
-    if (cached) statsData = cached;
-    renderStats(statsData);
-
-    let ok = false;
-    for (const rpc of RPCS) {
-      try {
-        const p = new ethers.JsonRpcProvider(rpc);
-        const latest = await p.getBlockNumber();
-        let from;
-        if (statsData.lastBlock !== null) from = statsData.lastBlock + 1;
-        else from = DEPLOY_BLOCK > 0 ? DEPLOY_BLOCK : Math.max(latest - 100000, 0);
-        if (from <= latest) await scanRange(p, from, latest, statsData);
-        else renderStats(statsData);
-        ok = true;
-        break;
-      } catch (err) {
-        console.error(rpc, err);
-      }
-    }
-    if (!ok && statsData.lastBlock === null) {
-      $("board").textContent = "Could not load stats right now.";
-    }
-    statsRunning = false;
-  }
-
   /* ---------- wallet connection ---------- */
   async function switchToBase() {
     try {
@@ -338,12 +223,9 @@
     $("connectBtn").style.display = "";
     $("disconnectBtn").style.display = "none";
     $("gmBtn").disabled = true;
-    $("gnBtn").disabled = true;
     $("deployBtn").disabled = true;
     $("myGm").textContent = "-";
-    $("myGn").textContent = "-";
     setStatus("");
-    renderStats(statsData);
     renderDeployList();
   }
 
@@ -356,10 +238,8 @@
     $("connectBtn").style.display = "none";
     $("disconnectBtn").style.display = "";
     $("gmBtn").disabled = false;
-    $("gnBtn").disabled = false;
     $("deployBtn").disabled = false;
     setStatus("");
-    renderStats(statsData);
     renderDeployList();
     await loadMyCounts();
   }
@@ -425,14 +305,13 @@
   async function loadMyCounts() {
     try {
       $("myGm").textContent = (await readContract.gmCount(userAddress)).toString();
-      $("myGn").textContent = (await readContract.gnCount(userAddress)).toString();
     } catch (err) { console.error(err); }
   }
 
-  async function send(fnName) {
+  async function sendGM() {
     try {
       setStatus("Opening wallet...", "pending");
-      const data = contract.interface.encodeFunctionData(fnName);
+      const data = contract.interface.encodeFunctionData("sayGM");
       const hash = await walletProvider.request({
         method: "eth_sendTransaction",
         params: [{ from: userAddress, to: CONTRACT_ADDRESS, data: data }]
@@ -441,7 +320,6 @@
       await readProvider.waitForTransaction(hash);
       setStatus('Done! <a href="https://basescan.org/tx/' + hash + '" target="_blank">View on Basescan</a>', "ok");
       await loadMyCounts();
-      loadStats();
     } catch (err) {
       setStatus("Failed: " + (err.shortMessage || err.message), "err");
     }
@@ -799,7 +677,7 @@
   }
 
   /* ---------- deploy your own contract ---------- */
-  /* The template is the verified GM/GN contract above. Its creation code is read from the
+  /* The template is the verified GM contract above. Its creation code is read from the
      blockchain, checked against the verified runtime code, and sent from the user's wallet. */
   const TEMPLATE_CONTRACT = CONTRACT_ADDRESS;
   const TEMPLATE_CREATION_TX = "";
@@ -898,13 +776,8 @@
       const gm = document.createElement("button");
       gm.className = "secondary mini";
       gm.textContent = "GM";
-      gm.onclick = () => callDeployed(it.a, "sayGM");
-      const gn = document.createElement("button");
-      gn.className = "secondary mini";
-      gn.textContent = "GN";
-      gn.onclick = () => callDeployed(it.a, "sayGN");
+      gm.onclick = () => callDeployed(it.a);
       btns.appendChild(gm);
-      btns.appendChild(gn);
       row.appendChild(link);
       row.appendChild(btns);
       box.appendChild(row);
@@ -943,14 +816,14 @@
     $("deployBtn").disabled = !userAddress;
   }
 
-  async function callDeployed(addr, fnName) {
+  async function callDeployed(addr) {
     if (!walletProvider || !userAddress) { setDeployMsg("Connect a wallet first.", "err"); return; }
     try {
       await ensureBase();
       setDeployMsg("Opening wallet...", "pending");
       const hash = await walletProvider.request({
         method: "eth_sendTransaction",
-        params: [{ from: userAddress, to: addr, data: IFACE.encodeFunctionData(fnName) }]
+        params: [{ from: userAddress, to: addr, data: IFACE.encodeFunctionData("sayGM") }]
       });
       setDeployMsg("Pending... " + txLink(hash, "View transaction"), "pending");
       await readProvider.waitForTransaction(hash);
@@ -965,8 +838,7 @@
   $("disconnectBtn").onclick = disconnectWallet;
   $("closeModal").onclick = closeModal;
   $("modal").onclick = (e) => { if (e.target === $("modal")) closeModal(); };
-  $("gmBtn").onclick = () => send("sayGM");
-  $("gnBtn").onclick = () => send("sayGN");
+  $("gmBtn").onclick = sendGM;
   $("deployBtn").onclick = deployContract;
   $("scoreBtn").onclick = checkWallet;
   $("walletInput").addEventListener("keydown", (e) => { if (e.key === "Enter") checkWallet(); });
@@ -977,7 +849,6 @@
   };
 
   renderDeployList();
-  loadStats();
   autoConnect();
 </script>
 </body>
