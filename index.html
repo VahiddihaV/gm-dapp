@@ -16,6 +16,7 @@
   button { font-size: 17px; padding: 14px 28px; border: none; border-radius: 12px; cursor: pointer; color: #ffffff; background: linear-gradient(135deg, #0052ff, #5b8cff); }
   button:disabled { opacity: 0.4; cursor: not-allowed; }
   button.secondary { font-size: 13px; padding: 6px 14px; margin-top: 8px; background: #ffffff; color: #0041cc; border: 1px solid #c9d8f7; }
+  button.mini { margin: 0 0 0 6px; padding: 4px 12px; font-size: 13px; }
   .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
   .btn-row button { flex: 1; min-width: 130px; }
   #account { margin-top: 12px; font-size: 14px; color: #4a5878; }
@@ -26,14 +27,16 @@
   .num.sm { font-size: 20px; word-break: break-word; }
   .label { font-size: 13px; color: #4a5878; }
   .hint { font-size: 12px; color: #4a5878; margin-top: 2px; }
-  #status, #walletMsg { min-height: 22px; text-align: center; word-break: break-all; font-size: 14px; }
-  #status.ok, #walletMsg.ok { color: #16a34a; }
-  #status.pending, #walletMsg.pending { color: #d97706; }
-  #status.err, #walletMsg.err { color: #dc2626; }
+  #status, #walletMsg, #deployMsg { min-height: 22px; text-align: center; word-break: break-all; font-size: 14px; }
+  #status.ok, #walletMsg.ok, #deployMsg.ok { color: #16a34a; }
+  #status.pending, #walletMsg.pending, #deployMsg.pending { color: #d97706; }
+  #status.err, #walletMsg.err, #deployMsg.err { color: #dc2626; }
   a { color: #0041cc; }
   .row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #c9d8f7; font-size: 15px; }
   .row:last-child { border-bottom: none; }
   .row.me { font-weight: bold; color: #0052ff; }
+  .dep-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #c9d8f7; font-size: 15px; }
+  .dep-row:last-child { border-bottom: none; }
   .muted { color: #4a5878; font-size: 14px; text-align: center; }
   .modal { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
   .modal-card { background: #ffffff; border-radius: 16px; padding: 20px; width: 100%; max-width: 360px; text-align: center; }
@@ -87,6 +90,17 @@
         <div class="stat full"><div class="num sm" id="sVol">-</div><div class="label">Total Volume (ETH sent)</div><div class="hint" id="sVolUsd"></div></div>
       </div>
       <div class="hint center" id="scoreNote" style="margin-top:16px;"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Deploy a contract</h2>
+    <p class="muted" style="margin:0 0 12px;">Deploy your own GM/GN smart contract on Base with one click. You pay only the network gas, usually a few cents.</p>
+    <div class="center"><button id="deployBtn" disabled>Deploy contract</button></div>
+    <div id="deployMsg" style="margin-top:12px;"></div>
+    <div style="margin-top:8px;">
+      <div class="label" style="margin-bottom:6px;">Your deployed contracts</div>
+      <div id="deployList" class="muted"></div>
     </div>
   </div>
 
@@ -325,10 +339,12 @@
     $("disconnectBtn").style.display = "none";
     $("gmBtn").disabled = true;
     $("gnBtn").disabled = true;
+    $("deployBtn").disabled = true;
     $("myGm").textContent = "-";
     $("myGn").textContent = "-";
     setStatus("");
     renderStats(statsData);
+    renderDeployList();
   }
 
   async function setupAccount() {
@@ -341,8 +357,10 @@
     $("disconnectBtn").style.display = "";
     $("gmBtn").disabled = false;
     $("gnBtn").disabled = false;
+    $("deployBtn").disabled = false;
     setStatus("");
     renderStats(statsData);
+    renderDeployList();
     await loadMyCounts();
   }
 
@@ -433,15 +451,14 @@
   const BS = "https://base.blockscout.com/api/v2";
   const BS_RPC = "https://base.blockscout.com/api";
   const RPC_PAGE = 10000;
-  const MAX_RUN_PAGES = 400;
-  const PAGE_DELAY = 100;
   const REQ_TIMEOUT = 25000;
-  const SCORE_KEY = "gmgn_score_v1_";
-  const FAST_KEY = "gmgn_fast_v1_";
+  const FAST_KEY = "gmgn_fast_v2_";
+  const RECEIPT_BATCH = 50;
+  const RECEIPT_PARALLEL = 3;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const setWalletMsg = (msg, cls) => { $("walletMsg").textContent = msg; $("walletMsg").className = cls || ""; };
 
-  /* One request with a timeout and up to 6 retries with growing pauses. */
+  /* One GET request with a timeout and up to 6 retries with growing pauses. */
   async function httpJson(url) {
     let lastErr = null;
     for (let i = 0; i < 6; i++) {
@@ -474,7 +491,7 @@
     return httpJson(url.toString());
   }
 
-  /* Fast source: up to 10,000 transactions per request (sent and received). */
+  /* Transaction list: up to 10,000 transactions per request (sent and received). */
   async function rpcTxlist(addr, start) {
     const url = new URL(BS_RPC);
     const q = { module: "account", action: "txlist", address: addr, startblock: start, endblock: 99999999, page: 1, offset: RPC_PAGE, sort: "asc" };
@@ -486,14 +503,53 @@
     throw new Error("Unexpected response: " + (d.message || "unknown"));
   }
 
-  async function getNonce(addr) {
+  /* Receipts straight from a Base node: fee = gasUsed * effectiveGasPrice + l1Fee. */
+  async function rpcBatch(rpcUrl, calls) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), REQ_TIMEOUT);
+    try {
+      const r = await fetch(rpcUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(calls),
+        signal: ctrl.signal
+      });
+      if (!r.ok) throw new Error("RPC " + r.status);
+      const j = await r.json();
+      if (!Array.isArray(j)) throw new Error("RPC batch rejected");
+      return j;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function receiptFees(hashes, depth) {
+    const calls = hashes.map((h, i) => ({ jsonrpc: "2.0", id: i, method: "eth_getTransactionReceipt", params: [h] }));
+    let lastErr = null;
     for (const rpc of RPCS) {
       try {
-        const p = new ethers.JsonRpcProvider(rpc);
-        return await p.getTransactionCount(addr);
-      } catch (e) { console.error(rpc, e); }
+        const res = await rpcBatch(rpc, calls);
+        const out = new Map();
+        res.forEach((x) => {
+          const rc = x && x.result;
+          if (rc && rc.gasUsed !== undefined) {
+            out.set(hashes[x.id], toBig(rc.gasUsed) * toBig(rc.effectiveGasPrice) + toBig(rc.l1Fee));
+          }
+        });
+        if (out.size > 0) return out;
+        lastErr = new Error("No receipts returned");
+      } catch (e) {
+        lastErr = e;
+      }
     }
-    return null;
+    if (hashes.length > 1 && (depth || 0) < 2) {
+      const mid = Math.ceil(hashes.length / 2);
+      const a = await receiptFees(hashes.slice(0, mid), (depth || 0) + 1);
+      const b = await receiptFees(hashes.slice(mid), (depth || 0) + 1);
+      b.forEach((v, k) => a.set(k, v));
+      return a;
+    }
+    throw lastErr || new Error("Receipt lookup failed");
   }
 
   const toBig = (x) => { try { return BigInt(x || "0"); } catch (e) { return 0n; } };
@@ -506,9 +562,9 @@
   };
   const fmtUsd = (n) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  /* --- fast scan: counts, days, contracts, volume, first transaction --- */
+  /* --- saved state per address (so a repeat check only reads new transactions) --- */
   function newFast() {
-    return { lastBlock: -1, count: 0, vol: "0", days: [], contracts: [], firstAny: null, firstSent: null };
+    return { lastBlock: -1, count: 0, vol: "0", days: [], contracts: [], firstAny: null, firstSent: null, feeWei: "0", feeCount: 0, pending: [] };
   }
   function loadFast(addr) {
     try { const raw = localStorage.getItem(FAST_KEY + addr); if (raw) return JSON.parse(raw); } catch (e) {}
@@ -528,6 +584,7 @@
     while (true) {
       if (!alive()) return;
       const list = await rpcTxlist(addr, start);
+      if (!alive()) return;
       let maxB = start;
       list.forEach((t) => {
         const b = parseInt(t.blockNumber, 10);
@@ -536,6 +593,7 @@
         if (fs.firstAny === null || ts < fs.firstAny) fs.firstAny = ts;
         if (String(t.from).toLowerCase() === addr) {
           fs.count++;
+          fs.pending.push(t.hash);
           if (String(t.isError) === "0") vol += toBig(t.value);
           days.add(new Date(ts).toISOString().slice(0, 10));
           if (t.to && t.input && t.input !== "0x") cons.add(String(t.to).toLowerCase());
@@ -559,94 +617,25 @@
     }
   }
 
-  /* --- exact scan: real fee per transaction, including the L1 data fee --- */
-  function newScore() {
-    return { cursor: null, lastCur: null, done: false, stopped: false, markB: -1, markP: -1, count: 0, fee: "0", vol: "0", days: [], contracts: [], firstSent: null, firstAny: null };
-  }
-  function loadScore(addr) {
-    try { const raw = localStorage.getItem(SCORE_KEY + addr); if (raw) return JSON.parse(raw); } catch (e) {}
-    return null;
-  }
-  function saveScore(addr, st) {
-    try { localStorage.setItem(SCORE_KEY + addr, JSON.stringify(st)); } catch (e) {}
-  }
-
-  async function scanSent(addr, st, onProgress, alive) {
-    const days = new Set(st.days);
-    const cons = new Set(st.contracts);
-    let fee = toBig(st.fee);
-    let vol = toBig(st.vol);
-    let cur = st.done ? st.lastCur : st.cursor;
-    st.done = false;
-    st.stopped = false;
-    let pages = 0;
-
-    const commit = () => {
-      st.fee = fee.toString();
-      st.vol = vol.toString();
-      st.days = Array.from(days);
-      st.contracts = Array.from(cons);
-      saveScore(addr, st);
-    };
-
-    while (true) {
-      if (!alive()) { commit(); return; }
-      const q = Object.assign({ filter: "from", sort: "block_number", order: "asc" }, cur || {});
-      let d;
-      try {
-        d = await bsGet("/addresses/" + addr + "/transactions", q);
-      } catch (e) {
-        console.error(e);
-        st.stopped = true;
-        commit();
-        return;
+  async function feePhase(addr, fs, onProgress, alive) {
+    while (fs.pending.length > 0) {
+      if (!alive()) return;
+      const chunks = [];
+      for (let i = 0; i < RECEIPT_PARALLEL; i++) {
+        const c = fs.pending.slice(i * RECEIPT_BATCH, (i + 1) * RECEIPT_BATCH);
+        if (c.length) chunks.push(c);
       }
-      if (!d) { st.done = true; st.cursor = null; break; }
-
-      const mb0 = st.markB, mp0 = st.markP;
-      let nb = mb0, np = mp0;
-      (d.items || []).forEach((t) => {
-        if (!t.from || !t.from.hash || t.from.hash.toLowerCase() !== addr) return;
-        const b = t.block_number, p = t.position || 0;
-        if (b < mb0 || (b === mb0 && p <= mp0)) return;
-        st.count++;
-        fee += toBig(t.fee && t.fee.value);
-        if (t.status === "ok") vol += toBig(t.value);
-        if (t.timestamp) {
-          const ms = Date.parse(t.timestamp);
-          days.add(t.timestamp.slice(0, 10));
-          if (st.firstSent === null || ms < st.firstSent) st.firstSent = ms;
-        }
-        if (t.to && t.to.hash && t.to.is_contract) cons.add(t.to.hash.toLowerCase());
-        if (b > nb || (b === nb && p > np)) { nb = b; np = p; }
-      });
-      st.markB = nb;
-      st.markP = np;
-      st.lastCur = cur;
-      pages++;
-      onProgress(st.count);
-
-      if (!d.next_page_params) { st.done = true; st.cursor = null; break; }
-      cur = d.next_page_params;
-      st.cursor = cur;
-      if (pages >= MAX_RUN_PAGES) break;
-      if (pages % 5 === 0) commit();
-      await sleep(PAGE_DELAY);
-    }
-    commit();
-  }
-
-  async function getFirstAny(addr, st) {
-    if (st.firstAny) return;
-    const d = await bsGet("/addresses/" + addr + "/transactions", { sort: "block_number", order: "asc" });
-    if (d && d.items && d.items.length) {
-      let min = null;
-      d.items.forEach((t) => {
-        if (!t.timestamp) return;
-        const ms = Date.parse(t.timestamp);
-        if (min === null || ms < min) min = ms;
-      });
-      if (min !== null) st.firstAny = min;
+      const results = await Promise.all(chunks.map((c) => receiptFees(c, 0)));
+      if (!alive()) return;
+      let add = 0n;
+      const done = new Set();
+      results.forEach((m) => m.forEach((v, h) => { add += v; done.add(h); }));
+      if (done.size === 0) throw new Error("No progress");
+      fs.feeWei = (toBig(fs.feeWei) + add).toString();
+      fs.feeCount += done.size;
+      fs.pending = fs.pending.filter((h) => !done.has(h));
+      saveFast(addr, fs);
+      onProgress();
     }
   }
 
@@ -658,27 +647,24 @@
 
   function render() {
     if (!V.addr) return;
-    const f = V.fast, s = V.slow;
-    const fastReady = !!(f && V.fastDone);
-    const slowOnly = !f && !!s;
-    const src = fastReady ? f : (slowOnly ? s : null);
-    const plus = slowOnly && !s.done ? "+" : "";
+    const f = V.fast;
+    const ready = !!(f && V.fastDone);
 
-    $("sTx").textContent = src ? src.count + plus : "...";
+    $("sTx").textContent = ready ? String(f.count) : "...";
 
     let gasTxt = "...", gasHint = "";
-    if (s && s.done) {
-      const w = toBig(s.fee);
-      gasTxt = fmtEth(w, 6);
-      gasHint = (usdOf(w) + " incl. L1 data fee").trim();
-    } else if (s && s.count > 0) {
-      const w = toBig(s.fee);
-      const denom = fastReady ? f.count : (V.nonce || 0);
-      const pct = denom ? Math.min(99, Math.floor((100 * s.count) / denom)) : 0;
-      gasTxt = fmtEth(w, 6) + "+";
-      gasHint = (usdOf(w) + " so far, " + pct + "%").trim();
-    } else if (s) {
-      gasHint = "calculating...";
+    if (ready) {
+      const w = toBig(f.feeWei);
+      if (f.pending.length === 0) {
+        gasTxt = fmtEth(w, 8);
+        gasHint = (usdOf(w) + " from on-chain receipts").trim();
+      } else {
+        const pct = f.count ? Math.min(99, Math.floor((100 * f.feeCount) / f.count)) : 0;
+        gasTxt = fmtEth(w, 8) + "+";
+        gasHint = V.feeFailed
+          ? "interrupted at " + pct + "%, press Check to continue"
+          : (usdOf(w) + " so far, " + pct + "%").trim();
+      }
     }
     $("sGas").textContent = gasTxt;
     $("sGasUsd").textContent = gasHint;
@@ -689,40 +675,35 @@
       $("sBalUsd").textContent = V.price ? "Total holdings ~" + fmtUsd(weiToNum(V.balWei) * V.price + V.tokenUsd) : "";
     } else { $("sBal").textContent = "..."; $("sBalUsd").textContent = ""; }
 
-    $("sDays").textContent = src ? src.days.length + plus : "...";
-    $("sContracts").textContent = src ? src.contracts.length + plus : "...";
-    const volWei = src ? toBig(src.vol) : 0n;
-    $("sVol").textContent = src ? fmtEth(volWei, 4) + plus : "...";
-    $("sVolUsd").textContent = src ? usdOf(volWei) : "";
+    $("sDays").textContent = ready ? String(f.days.length) : "...";
+    $("sContracts").textContent = ready ? String(f.contracts.length) : "...";
+    const volWei = ready ? toBig(f.vol) : 0n;
+    $("sVol").textContent = ready ? fmtEth(volWei, 4) : "...";
+    $("sVolUsd").textContent = ready ? usdOf(volWei) : "";
 
-    if (!src) {
+    if (!ready) {
       $("sFirst").textContent = "...";
       $("sFirstAge").textContent = "";
     } else {
       let firstMs = null;
-      const cand = [fastReady ? f.firstAny : null, fastReady ? f.firstSent : null, s ? s.firstAny : null, s ? s.firstSent : null];
-      cand.forEach((x) => { if (x && (firstMs === null || x < firstMs)) firstMs = x; });
-      const sentMs = fastReady ? f.firstSent : (s ? s.firstSent : null);
+      [f.firstAny, f.firstSent].forEach((x) => { if (x && (firstMs === null || x < firstMs)) firstMs = x; });
       if (firstMs === null) { $("sFirst").textContent = "-"; $("sFirstAge").textContent = ""; }
       else {
         $("sFirst").textContent = dateOf(firstMs);
         let hint = Math.floor((Date.now() - firstMs) / 86400000) + " days ago";
-        if (sentMs !== null && Math.abs(sentMs - firstMs) > 86400000) hint += ", first sent: " + dateOf(sentMs);
+        if (f.firstSent !== null && Math.abs(f.firstSent - firstMs) > 86400000) hint += ", first sent: " + dateOf(f.firstSent);
         $("sFirstAge").textContent = hint;
       }
     }
 
     let note;
-    if (s && s.done) {
-      note = "All numbers cover every sent transaction on Base since its first block. USD values use the current ETH price.";
-    } else if (s && s.stopped) {
-      note = "The connection was interrupted, so gas fees are partial. Press Check again to continue.";
-    } else if (slowOnly && !V.slowRunning) {
-      note = "Scanned " + s.count + " of ~" + (V.nonce || "?") + " sent transactions. Press Check again to continue.";
+    if (ready && f.pending.length === 0) {
+      note = "Gas fees are read from the on-chain receipt of every sent transaction, including the L1 data fee. Transaction counts come from the Blockscout index and can differ from Basescan by a few transactions.";
+    } else if (V.feeFailed) {
+      note = "The connection was interrupted. Press Check again to continue where it stopped.";
     } else {
-      note = "Gas fees are being calculated exactly, including the L1 data fee. The other numbers are final.";
+      note = "Gas fees are being read from on-chain receipts. The other numbers are final.";
     }
-    if (V.fastFailed) note = "The fast data source was unavailable, so the slower method is used and numbers marked + are still growing. " + note;
     $("scoreNote").textContent = note;
   }
 
@@ -759,31 +740,29 @@
       await fastScan(addr, fs, (n) => {
         if (alive()) setWalletMsg("Reading transactions: " + n + "...", "pending");
       }, alive);
-      if (alive()) { V.fastDone = true; render(); }
+      if (!alive()) return;
+      V.fastDone = true;
+      render();
     } catch (e) {
       console.error(e);
       if (!alive()) return;
       V.fastFailed = true;
-      V.fast = null;
-      setWalletMsg("Fast source unavailable, using the slower method. Numbers will update as they load.", "pending");
+      setWalletMsg("Could not read transactions. " + (e.message || ""), "err");
       render();
     }
   }
 
-  async function runExact(addr, alive) {
-    const st = loadScore(addr) || newScore();
-    V.slow = st;
-    V.slowRunning = true;
+  async function runFees(addr, alive) {
+    const fs = V.fast;
+    if (!fs || !V.fastDone) return;
+    V.feeFailed = false;
     try {
-      await scanSent(addr, st, () => { if (alive()) render(); }, alive);
-      if (alive() && !st.firstAny) {
-        try { await getFirstAny(addr, st); saveScore(addr, st); } catch (e) { console.error(e); }
-      }
-    } catch (e) { console.error(e); }
-    if (!alive()) return;
-    V.slowRunning = false;
-    if (V.fastFailed) setWalletMsg("");
-    render();
+      await feePhase(addr, fs, () => { if (alive()) render(); }, alive);
+    } catch (e) {
+      console.error(e);
+      if (alive()) V.feeFailed = true;
+    }
+    if (alive()) render();
   }
 
   async function checkWallet() {
@@ -796,8 +775,7 @@
     Object.keys(V).forEach((k) => delete V[k]);
     Object.assign(V, {
       addr: addr, price: 0, balWei: 0n, tokenUsd: 0, hasInfo: false, infoFailed: false,
-      nonce: null, fast: null, fastDone: false, fastFailed: false,
-      slow: null, slowRunning: false
+      fast: null, fastDone: false, fastFailed: false, feeFailed: false
     });
 
     $("scoreBtn").disabled = true;
@@ -807,12 +785,9 @@
     render();
 
     const infoTask = loadInfo(addr, alive);
-    const nonceTask = getNonce(addr).then((n) => { if (alive()) { V.nonce = n; render(); } }).catch(console.error);
     const fastTask = runFast(addr, alive);
-    runExact(addr, alive);
-
     try {
-      await Promise.all([infoTask, nonceTask, fastTask]);
+      await Promise.all([infoTask, fastTask]);
     } catch (err) {
       if (alive()) setWalletMsg("Failed: " + (err.message || "unknown error"), "err");
     }
@@ -820,6 +795,170 @@
     if (!V.fastFailed) setWalletMsg("");
     $("scoreBtn").disabled = false;
     render();
+    runFees(addr, alive);
+  }
+
+  /* ---------- deploy your own contract ---------- */
+  /* The template is the verified GM/GN contract above. Its creation code is read from the
+     blockchain, checked against the verified runtime code, and sent from the user's wallet. */
+  const TEMPLATE_CONTRACT = CONTRACT_ADDRESS;
+  const TEMPLATE_CREATION_TX = "";
+  const TPL_KEY = "gmgn_template_init_v1_" + TEMPLATE_CONTRACT;
+  const IFACE = new ethers.Interface(ABI);
+  let templateInit = null;
+  const setDeployMsg = (msg, cls) => { $("deployMsg").innerHTML = msg; $("deployMsg").className = cls || ""; };
+  const txLink = (hash, text) => '<a href="https://basescan.org/tx/' + hash + '" target="_blank">' + text + "</a>";
+
+  async function findCreationTx() {
+    if (TEMPLATE_CREATION_TX) return TEMPLATE_CREATION_TX;
+    try {
+      const info = await bsGet("/addresses/" + TEMPLATE_CONTRACT);
+      const h = info && (info.creation_transaction_hash || info.creation_tx_hash);
+      if (h) return h;
+    } catch (e) { console.error(e); }
+    try {
+      const d = await httpJson(BS_RPC + "?module=contract&action=getcontractcreation&contractaddresses=" + TEMPLATE_CONTRACT);
+      const r = d && Array.isArray(d.result) ? d.result[0] : null;
+      if (r && r.txHash) return r.txHash;
+    } catch (e) { console.error(e); }
+    return null;
+  }
+
+  async function verifyTemplate(initCode) {
+    let out = null;
+    try { out = await readProvider.call({ data: initCode }); } catch (e) { console.error(e); return; }
+    if (!out || out === "0x") return;
+    const deployed = await readProvider.getCode(TEMPLATE_CONTRACT);
+    if (deployed && deployed !== "0x" && ethers.keccak256(out) !== ethers.keccak256(deployed)) {
+      throw new Error("The template code does not match the verified contract.");
+    }
+  }
+
+  async function getTemplateInitCode() {
+    if (templateInit) return templateInit;
+    try {
+      const c = localStorage.getItem(TPL_KEY);
+      if (c && ethers.isHexString(c)) { templateInit = c; return c; }
+    } catch (e) {}
+
+    const txHash = await findCreationTx();
+    if (!txHash) throw new Error("Could not find the template creation transaction. Set TEMPLATE_CREATION_TX in the code.");
+
+    let input = null;
+    for (const rpc of RPCS) {
+      try {
+        const p = new ethers.JsonRpcProvider(rpc);
+        const tx = await p.getTransaction(txHash);
+        if (tx && tx.to === null && tx.data && tx.data !== "0x") { input = tx.data; break; }
+      } catch (e) { console.error(rpc, e); }
+    }
+    if (!input) {
+      const t = await bsGet("/transactions/" + txHash);
+      if (t && t.to === null && t.raw_input) input = t.raw_input;
+    }
+    if (!input || !ethers.isHexString(input) || input.length < 200) throw new Error("Could not read the template code.");
+
+    await verifyTemplate(input);
+    templateInit = input;
+    try { localStorage.setItem(TPL_KEY, input); } catch (e) {}
+    return input;
+  }
+
+  const DEP_KEY = (a) => "gmgn_deployed_" + a.toLowerCase();
+  function loadDeployed() {
+    if (!userAddress) return [];
+    try {
+      const raw = localStorage.getItem(DEP_KEY(userAddress));
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr.filter((x) => x && ethers.isAddress(x.a));
+      }
+    } catch (e) {}
+    return [];
+  }
+  function saveDeployed(list) {
+    try { localStorage.setItem(DEP_KEY(userAddress), JSON.stringify(list.slice(0, 50))); } catch (e) {}
+  }
+
+  function renderDeployList() {
+    const box = $("deployList");
+    box.innerHTML = "";
+    if (!userAddress) { box.className = "muted"; box.textContent = "Connect a wallet to deploy your own contract."; return; }
+    const list = loadDeployed();
+    if (list.length === 0) { box.className = "muted"; box.textContent = "No contracts deployed yet."; return; }
+    box.className = "";
+    list.forEach((it) => {
+      const row = document.createElement("div");
+      row.className = "dep-row";
+      const link = document.createElement("a");
+      link.href = "https://basescan.org/address/" + it.a;
+      link.target = "_blank";
+      link.textContent = it.a.slice(0, 8) + "..." + it.a.slice(-6);
+      const btns = document.createElement("span");
+      const gm = document.createElement("button");
+      gm.className = "secondary mini";
+      gm.textContent = "GM";
+      gm.onclick = () => callDeployed(it.a, "sayGM");
+      const gn = document.createElement("button");
+      gn.className = "secondary mini";
+      gn.textContent = "GN";
+      gn.onclick = () => callDeployed(it.a, "sayGN");
+      btns.appendChild(gm);
+      btns.appendChild(gn);
+      row.appendChild(link);
+      row.appendChild(btns);
+      box.appendChild(row);
+    });
+  }
+
+  async function ensureBase() {
+    const id = await walletProvider.request({ method: "eth_chainId" });
+    if (String(id).toLowerCase() !== BASE_CHAIN_ID) await switchToBase();
+  }
+
+  async function deployContract() {
+    if (!walletProvider || !userAddress) { setDeployMsg("Connect a wallet first.", "err"); return; }
+    $("deployBtn").disabled = true;
+    try {
+      setDeployMsg("Preparing the contract code...", "pending");
+      const code = await getTemplateInitCode();
+      await ensureBase();
+      setDeployMsg("Confirm the deployment in your wallet...", "pending");
+      const hash = await walletProvider.request({
+        method: "eth_sendTransaction",
+        params: [{ from: userAddress, data: code }]
+      });
+      setDeployMsg("Deploying... " + txLink(hash, "View transaction"), "pending");
+      const rc = await readProvider.waitForTransaction(hash);
+      if (!rc || rc.status !== 1 || !rc.contractAddress) throw new Error("The deployment transaction failed.");
+      const list = loadDeployed();
+      list.unshift({ a: rc.contractAddress, t: Date.now() });
+      saveDeployed(list);
+      renderDeployList();
+      setDeployMsg('Deployed! <a href="https://basescan.org/address/' + rc.contractAddress + '" target="_blank">View your contract</a>', "ok");
+    } catch (err) {
+      console.error(err);
+      setDeployMsg("Failed: " + (err.shortMessage || err.message), "err");
+    }
+    $("deployBtn").disabled = !userAddress;
+  }
+
+  async function callDeployed(addr, fnName) {
+    if (!walletProvider || !userAddress) { setDeployMsg("Connect a wallet first.", "err"); return; }
+    try {
+      await ensureBase();
+      setDeployMsg("Opening wallet...", "pending");
+      const hash = await walletProvider.request({
+        method: "eth_sendTransaction",
+        params: [{ from: userAddress, to: addr, data: IFACE.encodeFunctionData(fnName) }]
+      });
+      setDeployMsg("Pending... " + txLink(hash, "View transaction"), "pending");
+      await readProvider.waitForTransaction(hash);
+      setDeployMsg("Done! " + txLink(hash, "View transaction"), "ok");
+    } catch (err) {
+      console.error(err);
+      setDeployMsg("Failed: " + (err.shortMessage || err.message), "err");
+    }
   }
 
   $("connectBtn").onclick = connect;
@@ -828,6 +967,7 @@
   $("modal").onclick = (e) => { if (e.target === $("modal")) closeModal(); };
   $("gmBtn").onclick = () => send("sayGM");
   $("gnBtn").onclick = () => send("sayGN");
+  $("deployBtn").onclick = deployContract;
   $("scoreBtn").onclick = checkWallet;
   $("walletInput").addEventListener("keydown", (e) => { if (e.key === "Enter") checkWallet(); });
   $("useMine").onclick = () => {
@@ -836,6 +976,7 @@
     checkWallet();
   };
 
+  renderDeployList();
   loadStats();
   autoConnect();
 </script>
