@@ -120,7 +120,9 @@
   const RPCS = [
     "https://base-rpc.publicnode.com",
     "https://mainnet.base.org",
-    "https://base.drpc.org"
+    "https://base.drpc.org",
+    "https://1rpc.io/base",
+    "https://base.llamarpc.com"
   ];
 
   const WALLET_KEY = "gmgn_last_wallet";
@@ -367,10 +369,11 @@
       if (!out.rc) {
         setStatus("Still pending after 3 minutes. Check the Activity tab of your wallet. " + txLink(out.hash, "View transaction"), "pending");
       } else if (!receiptOk(out.rc)) {
+        recordExtra(out.hash, CONTRACT_ADDRESS);
         setStatus("The transaction failed. " + txLink(out.hash, "View transaction"), "err");
       } else {
-        setStatus("Done! " + txLink(out.hash, "View on Basescan"), "ok");
         recordExtra(out.hash, CONTRACT_ADDRESS);
+        setStatus("Done! " + txLink(out.hash, "View on Basescan"), "ok");
         await loadMyCounts();
       }
     } catch (err) {
@@ -384,9 +387,10 @@
   const BS_RPC = "https://base.blockscout.com/api";
   const RPC_PAGE = 10000;
   const REQ_TIMEOUT = 25000;
-  const SCORE_KEY = "gmgn_score_v3_";
-  const RECEIPT_BATCH = 50;
-  const RECEIPT_PARALLEL = 3;
+  const BATCH_TIMEOUT = 15000;
+  const SCORE_KEY = "gmgn_score_v4_";
+  const BATCH = 40;
+  const START_PAR = 3;
   const setWalletMsg = (msg, cls) => { $("walletMsg").textContent = msg; $("walletMsg").className = cls || ""; };
 
   const toBig = (x) => { try { return BigInt(x || "0"); } catch (e) { return 0n; } };
@@ -473,10 +477,18 @@
     return all;
   }
 
-  /* Receipts straight from a Base node: fee = gasUsed * effectiveGasPrice + l1Fee. */
+  /* --- fee of every transaction: gasUsed * effectiveGasPrice + l1Fee, read from the receipt --- */
+  const rpcBad = {};
+  function pickRpc(i) {
+    const now = Date.now();
+    const good = RPCS.filter((u) => !(rpcBad[u] > now));
+    const list = good.length ? good : RPCS;
+    return list[i % list.length];
+  }
+
   async function rpcBatch(rpcUrl, calls) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), REQ_TIMEOUT);
+    const timer = setTimeout(() => ctrl.abort(), BATCH_TIMEOUT);
     try {
       const r = await fetch(rpcUrl, {
         method: "POST",
@@ -493,33 +505,34 @@
     }
   }
 
-  async function receiptFees(hashes, depth) {
+  /* A receipt without l1Fee is ignored, so a node that hides it can never cause an undercount. */
+  async function fetchReceiptBatch(rpcUrl, hashes) {
     const calls = hashes.map((h, i) => ({ jsonrpc: "2.0", id: i, method: "eth_getTransactionReceipt", params: [h] }));
-    let lastErr = null;
-    for (const rpc of RPCS) {
+    const res = await rpcBatch(rpcUrl, calls);
+    const out = new Map();
+    res.forEach((x) => {
+      const rc = x && x.result;
+      if (rc && rc.gasUsed !== undefined && rc.effectiveGasPrice !== undefined && rc.l1Fee !== undefined && rc.l1Fee !== null) {
+        const h = hashes[x.id];
+        if (h) out.set(String(h).toLowerCase(), (toBig(rc.gasUsed) * toBig(rc.effectiveGasPrice) + toBig(rc.l1Fee)).toString());
+      }
+    });
+    return out;
+  }
+
+  /* Tries up to 3 different nodes. A node that fails is skipped for 15 seconds. */
+  async function fetchChunk(hashes, slot) {
+    for (let a = 0; a < 3; a++) {
+      const url = pickRpc(slot + a);
       try {
-        const res = await rpcBatch(rpc, calls);
-        const out = new Map();
-        res.forEach((x) => {
-          const rc = x && x.result;
-          if (rc && rc.gasUsed !== undefined) {
-            out.set(hashes[x.id], toBig(rc.gasUsed) * toBig(rc.effectiveGasPrice) + toBig(rc.l1Fee));
-          }
-        });
-        if (out.size > 0) return out;
-        lastErr = new Error("No receipts returned");
+        const m = await fetchReceiptBatch(url, hashes);
+        if (m.size > 0) return m;
+        throw new Error("empty");
       } catch (e) {
-        lastErr = e;
+        rpcBad[url] = Date.now() + 15000;
       }
     }
-    if (hashes.length > 1 && (depth || 0) < 2) {
-      const mid = Math.ceil(hashes.length / 2);
-      const a = await receiptFees(hashes.slice(0, mid), (depth || 0) + 1);
-      const b = await receiptFees(hashes.slice(mid), (depth || 0) + 1);
-      b.forEach((v, k) => a.set(k, v));
-      return a;
-    }
-    throw lastErr || new Error("Receipt lookup failed");
+    return new Map();
   }
 
   /* --- saved state per address: the fee of every transaction is stored once --- */
@@ -550,8 +563,8 @@
     if (!st.extras.some((x) => x.h === h)) st.extras.push({ h: h, ts: Date.now(), c: contractAddr || null });
     saveScore(addr, st);
     try {
-      const m = await receiptFees([hash], 0);
-      m.forEach((v, k) => { st.fees[k.toLowerCase()] = v.toString(); });
+      const m = await fetchChunk([hash], 0);
+      m.forEach((v, k) => { st.fees[k.toLowerCase()] = v; });
       saveScore(addr, st);
     } catch (e) { console.error(e); }
   }
@@ -601,23 +614,60 @@
     };
   }
 
-  async function feePhase(addr, st, sent, onUpdate, alive) {
+  /* Step 1: receipts from the Base nodes, spread over several nodes, with automatic retries. */
+  async function rpcFeePhase(addr, st, sent, onUpdate, alive) {
     let need = sent.filter((h) => st.fees[h] === undefined);
+    let par = START_PAR, fails = 0, round = 0;
     while (need.length > 0) {
       if (!alive()) return;
       const chunks = [];
-      for (let i = 0; i < RECEIPT_PARALLEL; i++) {
-        const c = need.slice(i * RECEIPT_BATCH, (i + 1) * RECEIPT_BATCH);
+      for (let i = 0; i < par; i++) {
+        const c = need.slice(i * BATCH, (i + 1) * BATCH);
         if (c.length) chunks.push(c);
       }
-      const results = await Promise.all(chunks.map((c) => receiptFees(c, 0)));
+      const results = await Promise.all(chunks.map((c, i) => fetchChunk(c, round * START_PAR + i)));
       if (!alive()) return;
-      let progressed = 0;
-      results.forEach((m) => m.forEach((v, h) => { st.fees[h.toLowerCase()] = v.toString(); progressed++; }));
-      if (progressed === 0) throw new Error("No progress");
+      let got = 0;
+      results.forEach((m) => m.forEach((v, h) => { if (st.fees[h] === undefined) { st.fees[h] = v; got++; } }));
+      round++;
+      if (got > 0) {
+        fails = 0;
+        saveScore(addr, st);
+        onUpdate();
+        need = sent.filter((h) => st.fees[h] === undefined);
+        await sleep(120);
+      } else {
+        fails++;
+        if (fails >= 3) return;
+        par = Math.max(1, par - 1);
+        await sleep(Math.min(1500 * fails, 6000));
+      }
+    }
+  }
+
+  /* Step 2: whatever is still missing is read from Blockscout (same fee as Basescan shows). */
+  async function blockscoutFeePhase(addr, st, sent, onUpdate, alive) {
+    const missing = new Set(sent.filter((h) => st.fees[h] === undefined));
+    if (missing.size === 0) return;
+    let next = null, pages = 0;
+    while (missing.size > 0 && pages < 150) {
+      if (!alive()) return;
+      const q = Object.assign({ filter: "from" }, next || {});
+      const d = await bsGet("/addresses/" + addr + "/transactions", q, { tries: 3, timeout: 15000 });
+      if (!d) return;
+      (d.items || []).forEach((t) => {
+        const h = String(t.hash).toLowerCase();
+        if (missing.has(h) && t.fee && t.fee.value !== undefined && (!t.fee.type || t.fee.type === "actual")) {
+          st.fees[h] = String(t.fee.value);
+          missing.delete(h);
+        }
+      });
+      pages++;
       saveScore(addr, st);
       onUpdate();
-      need = sent.filter((h) => st.fees[h] === undefined);
+      if (!d.next_page_params) return;
+      next = d.next_page_params;
+      await sleep(150);
     }
   }
 
@@ -634,17 +684,20 @@
     $("sTx").textContent = ready ? String(d.count) : "...";
 
     let gasTxt = "...", gasHint = "";
+    let gasDone = false;
     if (ready) {
       const w = toBig(d.feeWei);
+      const pct = d.feeTotal ? Math.min(100, Math.floor((100 * d.feeKnown) / d.feeTotal)) : 100;
       if (d.feeKnown >= d.feeTotal) {
+        gasDone = true;
         gasTxt = fmtEth(w, 8);
         gasHint = (usdOf(w) + " from on-chain receipts").trim();
+      } else if (V.feeRunning) {
+        gasTxt = "...";
+        gasHint = "Reading receipts: " + pct + "% (" + d.feeKnown + " of " + d.feeTotal + ")";
       } else {
-        const pct = d.feeTotal ? Math.min(99, Math.floor((100 * d.feeKnown) / d.feeTotal)) : 0;
-        gasTxt = fmtEth(w, 8) + "+";
-        gasHint = V.feeFailed
-          ? "interrupted at " + pct + "%, press Check to continue"
-          : (usdOf(w) + " so far, " + pct + "%").trim();
+        gasTxt = "Incomplete";
+        gasHint = pct + "% read, at least " + fmtEth(w, 6) + ". Press Check to continue";
       }
     }
     $("sGas").textContent = gasTxt;
@@ -680,10 +733,10 @@
     let note;
     if (V.listFailed) {
       note = "Could not refresh from the blockchain, so these are the last saved numbers.";
-    } else if (ready && d.feeKnown >= d.feeTotal) {
+    } else if (gasDone) {
       note = "Gas fees are read from the on-chain receipt of every sent transaction, including the L1 data fee. Transactions sent from this site are counted right away. Transaction counts come from the Blockscout index and can differ from Basescan by a few transactions.";
-    } else if (V.feeFailed) {
-      note = "The connection was interrupted. Press Check again to continue where it stopped.";
+    } else if (ready && !V.feeRunning) {
+      note = "Some receipts could not be read right now. Press Check again to continue where it stopped.";
     } else {
       note = "Gas fees are being read from on-chain receipts. The other numbers are final.";
     }
@@ -732,24 +785,24 @@
   async function runFees(addr, alive) {
     const st = V.st, sum = V.sum;
     if (!st || !sum) return;
-    V.feeFailed = false;
-    try {
-      await feePhase(addr, st, sum.sent, () => {
-        if (!alive()) return;
-        V.data = buildData(sum, st);
-        st.snap = V.data;
-        render();
-      }, alive);
-    } catch (e) {
-      console.error(e);
-      if (alive()) V.feeFailed = true;
-    }
-    if (alive()) {
+    V.feeRunning = true;
+    const update = () => {
+      if (!alive()) return;
       V.data = buildData(sum, st);
       st.snap = V.data;
-      saveScore(addr, st);
       render();
+    };
+    try { await rpcFeePhase(addr, st, sum.sent, update, alive); } catch (e) { console.error(e); }
+    if (!alive()) return;
+    if (sum.sent.some((h) => st.fees[h] === undefined)) {
+      try { await blockscoutFeePhase(addr, st, sum.sent, update, alive); } catch (e) { console.error(e); }
     }
+    if (!alive()) return;
+    V.feeRunning = false;
+    V.data = buildData(sum, st);
+    st.snap = V.data;
+    saveScore(addr, st);
+    render();
   }
 
   async function checkWallet() {
@@ -764,7 +817,7 @@
     Object.assign(V, {
       addr: addr, st: st, sum: null, data: st.snap || null,
       price: st.price || 0, balWei: toBig(st.bal), tokenUsd: st.tokenUsd || 0,
-      hasInfo: !!st.hasBal, infoFailed: false, feeFailed: false, listFailed: false
+      hasInfo: !!st.hasBal, infoFailed: false, feeRunning: true, listFailed: false
     });
 
     $("scoreBtn").disabled = true;
@@ -791,6 +844,7 @@
       console.error(e);
       if (!alive()) return;
       V.listFailed = true;
+      V.feeRunning = false;
       setWalletMsg(st.snap ? "Could not refresh. Showing the last saved numbers." : "Could not read transactions. " + (e.message || ""), st.snap ? "pending" : "err");
       $("scoreBtn").disabled = false;
       render();
@@ -910,15 +964,14 @@
       const out = await submitTx({ from: userAddress, data: code }, setDeployMsg, "Deploying...");
       if (!out.rc) {
         setDeployMsg("Still pending after 3 minutes. Check the Activity tab of your wallet. " + txLink(out.hash, "View transaction"), "pending");
-      } else if (!receiptOk(out.rc) || !out.rc.contractAddress) {
-        throw new Error("The deployment transaction failed.");
       } else {
+        recordExtra(out.hash, null);
+        if (!receiptOk(out.rc) || !out.rc.contractAddress) throw new Error("The deployment transaction failed.");
         const addr = out.rc.contractAddress;
         const list = loadDeployed();
         list.unshift({ a: addr, t: Date.now() });
         saveDeployed(list);
         renderDeployList();
-        recordExtra(out.hash, null);
         setDeployMsg('Deployed! <a href="https://basescan.org/address/' + addr + '" target="_blank">View your contract</a>', "ok");
       }
     } catch (err) {
