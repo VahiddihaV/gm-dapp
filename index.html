@@ -383,6 +383,10 @@
   }
 
   /* ---------- wallet activity score ---------- */
+  /* Shared gas service (Cloudflare Worker). Put your Worker address here, with no "/" at the end.
+     Leave it empty ("") to use only the browser method. */
+  const GAS_API = "https://gm-gas.vahid-0b6.workers.dev";
+
   const BS = "https://base.blockscout.com/api/v2";
   const BS_RPC = "https://base.blockscout.com/api";
   const RPC_PAGE = 10000;
@@ -431,6 +435,20 @@
       if (i < tries - 1) await sleep(Math.min(1500 * (i + 1), 8000));
     }
     throw new Error("Could not reach the data source (" + (lastErr && lastErr.message ? lastErr.message : "network error") + "). Check your VPN or internet.");
+  }
+
+  /* One POST request to the gas service. Plain text body, so the browser needs no preflight. */
+  async function postJson(url, bodyText, timeout) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout || 30000);
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain" }, body: bodyText, signal: ctrl.signal });
+      const j = await r.json();
+      if (!r.ok || (j && j.error)) throw new Error((j && j.error) || ("HTTP " + r.status));
+      return j;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function bsGet(path, params, opts) {
@@ -614,7 +632,7 @@
     };
   }
 
-  /* Step 1: receipts from the Base nodes, spread over several nodes, with automatic retries. */
+  /* Step B: receipts from the Base nodes, spread over several nodes, with automatic retries. */
   async function rpcFeePhase(addr, st, sent, onUpdate, alive) {
     let need = sent.filter((h) => st.fees[h] === undefined);
     let par = START_PAR, fails = 0, round = 0;
@@ -645,7 +663,7 @@
     }
   }
 
-  /* Step 2: whatever is still missing is read from Blockscout (same fee as Basescan shows). */
+  /* Step C: whatever is still missing is read from Blockscout (same fee as Basescan shows). */
   async function blockscoutFeePhase(addr, st, sent, onUpdate, alive) {
     const missing = new Set(sent.filter((h) => st.fees[h] === undefined));
     if (missing.size === 0) return;
@@ -782,6 +800,50 @@
     } catch (e) { console.error(e); }
   }
 
+  /* Step A: fees from the shared gas service. The site sends the list of transaction hashes
+     it already read, and the service answers with the fee of each one. */
+  function mergeApi() {
+    const st = V.st, sum = V.sum;
+    if (!st || !sum || !V.apiFees) return;
+    let added = 0;
+    sum.sent.forEach((h) => {
+      const f = V.apiFees[h];
+      if (f !== undefined && st.fees[h] === undefined) { st.fees[h] = f; added++; }
+    });
+    if (added > 0) {
+      saveScore(V.addr, st);
+      V.data = buildData(sum, st);
+      st.snap = V.data;
+      render();
+    }
+  }
+
+  async function pollGas(addr, alive) {
+    if (!GAS_API) return;
+    const sum = V.sum;
+    if (!sum || sum.sent.length === 0) return;
+    V.apiFees = V.apiFees || {};
+    const body = JSON.stringify({ address: addr, hashes: sum.sent });
+    const t0 = Date.now();
+    let lastKnown = -1, stall = 0;
+    while (alive() && Date.now() - t0 < 90000) {
+      let d = null;
+      try {
+        d = await postJson(GAS_API + "/gas", body, 40000);
+      } catch (e) { console.error("gas service:", e); return; }
+      if (!alive() || !d) return;
+      if (d.errors && d.errors.length) console.error("gas service errors:", d.errors);
+      if (d.fees) Object.keys(d.fees).forEach((h) => { V.apiFees[h.toLowerCase()] = d.fees[h]; });
+      mergeApi();
+      if (d.done) return;
+      if (typeof d.known === "number") {
+        if (d.known > lastKnown) { lastKnown = d.known; stall = 0; } else { stall++; }
+      }
+      if (stall >= 2) return;
+      await sleep(500);
+    }
+  }
+
   async function runFees(addr, alive) {
     const st = V.st, sum = V.sum;
     if (!st || !sum) return;
@@ -792,9 +854,17 @@
       st.snap = V.data;
       render();
     };
-    try { await rpcFeePhase(addr, st, sum.sent, update, alive); } catch (e) { console.error(e); }
+    const missingNow = () => sum.sent.some((h) => st.fees[h] === undefined);
+    if (missingNow()) {
+      try { await pollGas(addr, alive); } catch (e) { console.error(e); }
+    }
     if (!alive()) return;
-    if (sum.sent.some((h) => st.fees[h] === undefined)) {
+    mergeApi();
+    if (missingNow()) {
+      try { await rpcFeePhase(addr, st, sum.sent, update, alive); } catch (e) { console.error(e); }
+    }
+    if (!alive()) return;
+    if (missingNow()) {
       try { await blockscoutFeePhase(addr, st, sum.sent, update, alive); } catch (e) { console.error(e); }
     }
     if (!alive()) return;
@@ -817,7 +887,8 @@
     Object.assign(V, {
       addr: addr, st: st, sum: null, data: st.snap || null,
       price: st.price || 0, balWei: toBig(st.bal), tokenUsd: st.tokenUsd || 0,
-      hasInfo: !!st.hasBal, infoFailed: false, feeRunning: true, listFailed: false
+      hasInfo: !!st.hasBal, infoFailed: false, feeRunning: true, listFailed: false,
+      apiFees: null
     });
 
     $("scoreBtn").disabled = true;
