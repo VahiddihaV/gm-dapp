@@ -578,14 +578,25 @@
     if (ready) {
       const w = toBig(d.feeWei);
       const pct = d.feeTotal ? Math.min(100, Math.floor((100 * d.feeKnown) / d.feeTotal)) : 100;
+      let est = null;
+      if (V.sample) {
+        let sum = 0n, n = 0;
+        V.sample.forEach((h) => { const f = V.local[h]; if (f !== undefined) { sum += toBig(f); n++; } });
+        if (n >= 20) est = (sum * BigInt(d.feeTotal)) / BigInt(n);
+      }
       if (d.feeKnown >= d.feeTotal) {
         gasDone = true;
         gasTxt = fmtEth(w, 8);
         gasHint = (usd(w) + (o.unlisted > 0 ? " excludes failed transactions" : " from on-chain receipts")).trim();
         if (d.skipN > 0) gasHint += " (" + d.skipN + " unreadable receipt" + (d.skipN > 1 ? "s" : "") + " not included)";
       } else if (V.feeRunning) {
-        gasTxt = "...";
-        gasHint = "Reading receipts: " + pct + "% (" + d.feeKnown + " of " + d.feeTotal + ")";
+        if (est !== null) {
+          gasTxt = "~" + fmtEth(est, 6);
+          gasHint = "estimate, exact value " + pct + "% (" + d.feeKnown + " of " + d.feeTotal + ")";
+        } else {
+          gasTxt = "...";
+          gasHint = "Reading receipts: " + pct + "% (" + d.feeKnown + " of " + d.feeTotal + ")";
+        }
       } else {
         gasTxt = "Incomplete";
         gasHint = pct + "% read, at least " + fmtEth(w, 6) + ". Press Check to continue";
@@ -687,28 +698,48 @@
     const chunks = [];
     for (let i = 0; i < hs.length; i += 300) chunks.push(hs.slice(i, i + 300));
     let next = 0;
+
+    /* Quick estimate: about 100 evenly spread receipts are read first, so an approximate gas figure appears within seconds. */
+    if (hs.length > 150) {
+      const step = Math.floor(hs.length / 100);
+      const sample = [];
+      for (let i = 0; i < hs.length && sample.length < 100; i += step) sample.push(hs[i]);
+      V.sample = sample;
+      postJson(GAS_API + "/fees?address=" + addr, { hashes: sample }, REQ_TIMEOUT).then((r) => {
+        if (!alive()) return;
+        for (const h in r.fees) V.local[h] = r.fees[h];
+        render();
+      }).catch((e) => console.error("estimate:", e));
+    }
+
+    /* Each slice keeps asking for what is still missing for as long as it makes progress.
+       A busy provider slows this down but does not lose receipts. */
     async function slot() {
       while (alive() && next < chunks.length) {
         let c = chunks[next++];
-        for (let t = 0; t < 4 && alive(); t++) {
+        let stall = 0;
+        for (let t = 0; t < 14 && alive(); t++) {
+          let progressed = false;
           try {
             const r = await postJson(GAS_API + "/fees?address=" + addr, { hashes: c }, REQ_TIMEOUT);
+            const before = c.length;
             for (const h in r.fees) V.local[h] = r.fees[h];
-            render();
-            if (!r.missing) break;
             c = c.filter((h) => V.local[h] === undefined);
-            if (t === 3) {
-              /* Asked four times and the service still cannot read these receipts: stop waiting for them. */
+            progressed = c.length < before;
+            render();
+            if (!c.length) break;
+            if (stall >= 1 && !progressed) {
               c.forEach((h) => { V.skip[h] = 1; });
-              console.warn("unreadable receipts:", r.why, r.miss, r.errors);
+              console.warn("unreadable receipts:", JSON.stringify(r.why), r.miss, r.errors);
               render();
               break;
             }
-            await sleep(1200 * (t + 1));
           } catch (e) {
             console.error("fees slice:", e);
-            await sleep(800 * (t + 1));
+            if (stall >= 2) break;
           }
+          stall = progressed ? 0 : stall + 1;
+          await sleep(progressed ? 400 : 1500 * stall);
         }
       }
     }
