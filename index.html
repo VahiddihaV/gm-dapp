@@ -571,6 +571,7 @@
         ? "includes " + o.unlisted + " failed"
         : "successful only, up to " + o.unlisted + " more (failed or account upgrades)";
     }
+    if (ready && o.nonce === null) txHint = "account nonce unavailable, successful transactions only";
     $("sTxHint").textContent = txHint;
 
     let gasTxt = "...", gasHint = "", gasDone = false;
@@ -637,7 +638,7 @@
   }
 
   /* Asks the data service for the list, then reads the receipts in slices of
-     300 (6 slices at the same time). Nothing old is shown: every number comes
+     300 (4 slices at the same time). Nothing old is shown: every number comes
      from the service. */
   async function postJson(url, body, timeout) {
     const ctrl = new AbortController();
@@ -688,21 +689,22 @@
     let next = 0;
     async function slot() {
       while (alive() && next < chunks.length) {
-        const c = chunks[next++];
-        for (let t = 0; t < 3 && alive(); t++) {
+        let c = chunks[next++];
+        for (let t = 0; t < 4 && alive(); t++) {
           try {
             const r = await postJson(GAS_API + "/fees?address=" + addr, { hashes: c }, REQ_TIMEOUT);
             for (const h in r.fees) V.local[h] = r.fees[h];
             render();
             if (!r.missing) break;
-            if (t === 1) {
-              /* Asked twice and the service still cannot read these receipts: stop waiting for them. */
-              c.forEach((h) => { if (V.local[h] === undefined) V.skip[h] = 1; });
-              console.warn("unreadable receipts:", r.why, r.miss);
+            c = c.filter((h) => V.local[h] === undefined);
+            if (t === 3) {
+              /* Asked four times and the service still cannot read these receipts: stop waiting for them. */
+              c.forEach((h) => { V.skip[h] = 1; });
+              console.warn("unreadable receipts:", r.why, r.miss, r.errors);
               render();
               break;
             }
-            await sleep(500);
+            await sleep(1200 * (t + 1));
           } catch (e) {
             console.error("fees slice:", e);
             await sleep(800 * (t + 1));
@@ -710,7 +712,7 @@
         }
       }
     }
-    await Promise.all([slot(), slot(), slot(), slot(), slot(), slot()]);
+    await Promise.all([slot(), slot(), slot(), slot()]);
   }
 
   /* Backup: whatever receipts the service could not read are read from Base nodes in this browser. */
