@@ -389,7 +389,7 @@
   const GAS_API = "https://gm-gas.vahid-0b6.workers.dev";
 
   const REQ_TIMEOUT = 45000;
-  const BATCH_TIMEOUT = 15000;
+  const BATCH_TIMEOUT = 6000;
   const SCORE_KEY = "gmgn_score_v7_";
   const BATCH = 40;
   const START_PAR = 3;
@@ -543,6 +543,7 @@
       const f = V.local[h];
       if (f !== undefined) { lFee += toBig(f); lKnown++; }
     });
+    const skipN = Object.keys(V.skip || {}).filter((h) => V.local[h] === undefined).length;
     return {
       count: o.count + (o.countSource === "nonce" ? 0 : xCount),
       vol: o.vol, days: o.days, contracts: o.contracts,
@@ -550,7 +551,8 @@
       firstAny: o.firstAny, firstSent: o.firstSent,
       feeWei: (toBig(o.feeWei) + xFee + lFee).toString(),
       feeKnown: o.feeKnown + xKnown + lKnown,
-      feeTotal: o.feeTotal + xCount
+      feeTotal: o.feeTotal + xCount - skipN,
+      skipN: skipN
     };
   }
 
@@ -579,6 +581,7 @@
         gasDone = true;
         gasTxt = fmtEth(w, 8);
         gasHint = (usd(w) + (o.unlisted > 0 ? " excludes failed transactions" : " from on-chain receipts")).trim();
+        if (d.skipN > 0) gasHint += " (" + d.skipN + " unreadable receipt" + (d.skipN > 1 ? "s" : "") + " not included)";
       } else if (V.feeRunning) {
         gasTxt = "...";
         gasHint = "Reading receipts: " + pct + "% (" + d.feeKnown + " of " + d.feeTotal + ")";
@@ -629,6 +632,7 @@
     } else {
       note = "Gas fees are being read from on-chain receipts. The other numbers are final.";
     }
+    if (gasDone && ready && d.skipN > 0) note += " " + d.skipN + " receipt(s) could not be read from the nodes, so the gas fees do not include them.";
     $("scoreNote").textContent = note;
   }
 
@@ -667,6 +671,7 @@
     if (!alive()) return;
     V.out = d;
     V.fresh = true;
+    V.skip = {};
     V.stale = false;
     V.apiErr = null;
     const have = new Set(d.hashes || []);
@@ -690,6 +695,13 @@
             for (const h in r.fees) V.local[h] = r.fees[h];
             render();
             if (!r.missing) break;
+            if (t === 1) {
+              /* Asked twice and the service still cannot read these receipts: stop waiting for them. */
+              c.forEach((h) => { if (V.local[h] === undefined) V.skip[h] = 1; });
+              console.warn("unreadable receipts:", r.why, r.miss);
+              render();
+              break;
+            }
             await sleep(500);
           } catch (e) {
             console.error("fees slice:", e);
@@ -705,7 +717,7 @@
   async function localFeePhase(addr, alive) {
     const o = V.out;
     if (!o || !o.missing || o.missing.length === 0) return;
-    let need = o.missing.filter((h) => V.local[h] === undefined);
+    let need = o.missing.filter((h) => V.local[h] === undefined && !(V.skip && V.skip[h]));
     let par = START_PAR, fails = 0, round = 0;
     while (need.length > 0) {
       if (!alive()) return;
@@ -722,11 +734,11 @@
       if (got > 0) {
         fails = 0;
         render();
-        need = o.missing.filter((h) => V.local[h] === undefined);
+        need = o.missing.filter((h) => V.local[h] === undefined && !(V.skip && V.skip[h]));
         await sleep(120);
       } else {
         fails++;
-        if (fails >= 3) return;
+        if (fails >= 2) return;
         par = Math.max(1, par - 1);
         await sleep(Math.min(1500 * fails, 6000));
       }
