@@ -712,23 +712,27 @@
       }).catch((e) => console.error("estimate:", e));
     }
 
-    /* Each slice keeps asking for what is still missing for as long as it makes progress.
-       A busy provider slows this down but does not lose receipts. */
+    /* Each slice keeps asking for what is still missing. While the provider only says "busy"
+       (rate limit) it keeps waiting, up to 4 minutes in total. It gives up on receipts only when
+       the answers stop making progress for another reason. */
+    const deadline = Date.now() + 240000;
     async function slot() {
       while (alive() && next < chunks.length) {
         let c = chunks[next++];
         let stall = 0;
-        for (let t = 0; t < 14 && alive(); t++) {
-          let progressed = false;
+        for (let t = 0; t < 300 && alive(); t++) {
+          let progressed = false, busy = false;
           try {
             const r = await postJson(GAS_API + "/fees?address=" + addr, { hashes: c }, REQ_TIMEOUT);
             const before = c.length;
             for (const h in r.fees) V.local[h] = r.fees[h];
             c = c.filter((h) => V.local[h] === undefined);
             progressed = c.length < before;
+            busy = !!(r.why && r.why.rateLimited > 0);
             render();
             if (!c.length) break;
-            if (stall >= 1 && !progressed) {
+            if (progressed || busy) stall = 0; else stall++;
+            if (stall >= 2 || Date.now() > deadline) {
               c.forEach((h) => { V.skip[h] = 1; });
               console.warn("unreadable receipts:", JSON.stringify(r.why), r.miss, r.errors);
               render();
@@ -736,10 +740,10 @@
             }
           } catch (e) {
             console.error("fees slice:", e);
-            if (stall >= 2) break;
+            stall++;
+            if (stall >= 3 || Date.now() > deadline) break;
           }
-          stall = progressed ? 0 : stall + 1;
-          await sleep(progressed ? 400 : 1500 * stall);
+          await sleep(busy ? 1500 : progressed ? 300 : 1200 * Math.max(1, stall));
         }
       }
     }
