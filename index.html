@@ -67,6 +67,17 @@
   </div>
 
   <div class="card">
+    <h2>Gas and market</h2>
+    <div class="grid">
+      <div class="stat"><div class="num sm" id="nBaseGas">-</div><div class="label">Base gas price</div></div>
+      <div class="stat"><div class="num sm" id="nEthGas">-</div><div class="label">Ethereum gas price</div></div>
+      <div class="stat"><div class="num sm" id="nEth">-</div><div class="label">ETH price</div></div>
+      <div class="stat"><div class="num sm" id="nTvl">-</div><div class="label">Base TVL</div><div class="hint">source: DefiLlama</div></div>
+    </div>
+    <div class="hint center" id="netNote" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="card">
     <h2>Activity score</h2>
     <div class="search-row">
       <input id="walletInput" type="text" placeholder="Paste a wallet address (0x...)" autocomplete="off" spellcheck="false">
@@ -827,6 +838,92 @@
     render();
   }
 
+  /* ---------- Gas and market numbers ---------- */
+  /* Gas prices of Base and Ethereum come straight from public nodes every 15 seconds.
+     ETH price and Base TVL come from the data service (cached there for a minute). */
+  const ETH_RPCS = [
+    "https://ethereum-rpc.publicnode.com",
+    "https://eth.drpc.org",
+    "https://eth.llamarpc.com",
+    "https://1rpc.io/eth"
+  ];
+  const NET = { baseGas: null, ethGas: null, eth: null, tvl: null, baseFailed: false, ethFailed: false, statsFailed: false };
+  let netSlot = 0;
+
+  function fmtGwei(wei) {
+    const n = Number(wei) / 1e9;
+    if (n === 0) return "0 gwei";
+    if (n >= 1) return n.toFixed(2) + " gwei";
+    if (n >= 0.01) return n.toFixed(3) + " gwei";
+    return n.toFixed(4) + " gwei";
+  }
+  function fmtBig(n) {
+    if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+    if (n >= 1e6) return "$" + (n / 1e6).toFixed(1) + "M";
+    return fmtUsd(n);
+  }
+
+  function renderNet() {
+    $("nBaseGas").textContent = NET.baseGas !== null ? fmtGwei(NET.baseGas) : "-";
+    $("nEthGas").textContent = NET.ethGas !== null ? fmtGwei(NET.ethGas) : "-";
+    $("nEth").textContent = NET.eth !== null ? fmtUsd(NET.eth) : "-";
+    $("nTvl").textContent = NET.tvl !== null ? fmtBig(NET.tvl) : "-";
+    let note = "Gas prices update every 15 seconds. ETH price and TVL update every minute.";
+    if (NET.baseFailed || NET.ethFailed) note = "Could not reach some public nodes right now. Showing the last numbers.";
+    else if (NET.statsFailed) note = "Could not load ETH price or TVL right now. Showing the last numbers.";
+    $("netNote").textContent = note;
+  }
+
+  /* Reads eth_gasPrice from the first public node that answers. */
+  async function readGasPrice(list, slot) {
+    const call = [{ jsonrpc: "2.0", id: 0, method: "eth_gasPrice", params: [] }];
+    for (let a = 0; a < list.length; a++) {
+      const url = list[(slot + a) % list.length];
+      if (rpcBad[url] > Date.now()) continue;
+      try {
+        const res = await rpcBatch(url, call);
+        const x = res && res[0];
+        if (!x || typeof x.result !== "string") throw new Error("no result");
+        return BigInt(x.result);
+      } catch (e) {
+        rpcBad[url] = Date.now() + 15000;
+      }
+    }
+    return null;
+  }
+
+  async function refreshGas() {
+    const [b, e] = await Promise.all([readGasPrice(RPCS, netSlot), readGasPrice(ETH_RPCS, netSlot)]);
+    netSlot++;
+    if (b !== null) { NET.baseGas = b; NET.baseFailed = false; } else NET.baseFailed = true;
+    if (e !== null) { NET.ethGas = e; NET.ethFailed = false; } else NET.ethFailed = true;
+    renderNet();
+  }
+
+  async function refreshStats() {
+    try {
+      const d = await getJson(GAS_API + "/stats", 15000);
+      if (typeof d.ethUsd === "number") NET.eth = d.ethUsd;
+      if (typeof d.tvl === "number") NET.tvl = d.tvl;
+      NET.statsFailed = false;
+    } catch (e) {
+      console.error("stats:", e);
+      NET.statsFailed = true;
+    }
+    renderNet();
+  }
+
+  function startNetwork() {
+    renderNet();
+    refreshGas();
+    refreshStats();
+    setInterval(() => { if (!document.hidden) refreshGas(); }, 15000);
+    setInterval(() => { if (!document.hidden) refreshStats(); }, 60000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) { refreshGas(); refreshStats(); }
+    });
+  }
+
   /* ---------- deploy your own contract ---------- */
   /* The template is the verified GM contract above. Its creation code comes from the data service,
      is checked against the verified runtime code, and is sent from the user's wallet. */
@@ -941,6 +1038,7 @@
   };
 
   renderDeployList();
+  startNetwork();
   autoConnect();
 </script>
 </body>
