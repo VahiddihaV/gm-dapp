@@ -5,6 +5,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GM on Base</title>
+<script>
+try {
+  var t = localStorage.getItem("gmgn_theme");
+  if (t !== "dark" && t !== "light") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", t);
+} catch (e) {}
+</script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; padding: 24px 16px 48px; font-family: Arial, Helvetica, sans-serif; background: #e8f0ff; color: #0f172a; }
@@ -45,10 +52,69 @@
   .search-row button { padding: 12px 18px; font-size: 15px; }
   #scoreOut { margin-top: 16px; }
   #scoreOut .grid { gap: 16px 12px; }
+  /* ===== Theme toggle ===== */
+  @property --tgl-ang { syntax: "<angle>"; inherits: false; initial-value: 25deg; }
+  @property --n1 { syntax: "<color>"; inherits: false; initial-value: rgba(255, 170, 30, 0.95); }
+  @property --n2 { syntax: "<color>"; inherits: false; initial-value: #ffe3a0; }
+  .topbar { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+  .tgl { position: relative; width: 104px; height: 52px; padding: 0; border: 0; border-radius: 18px; cursor: pointer; font-size: 0; background: #e3e3e6; box-shadow: inset 3px 3px 8px rgba(0,0,0,0.17), inset -3px -3px 8px rgba(255,255,255,0.95), 0 1px 1px rgba(255,255,255,0.6); transition: background 0.5s, box-shadow 0.5s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .tgl:focus-visible { outline: 2px solid #5b8cff; outline-offset: 3px; }
+  .tgl-thumb { position: absolute; top: 3px; left: 3px; width: 46px; height: 46px; border-radius: 15px; transform: translateX(52px); box-shadow: 0 8px 14px -2px rgba(0,0,0,0.22), 0 0 22px rgba(255,170,30,0.38); transition: transform 0.6s cubic-bezier(.45,1.3,.4,1), box-shadow 0.5s, scale 0.15s; }
+  .tgl:active .tgl-thumb { scale: 0.95; }
+  .tgl-face { position: absolute; inset: 0; border-radius: inherit; transition: opacity 0.5s; }
+  .tgl-fl { background: radial-gradient(120% 85% at 55% -5%, rgba(255,178,36,0.95) 0%, rgba(255,205,110,0.55) 38%, rgba(255,255,255,0) 72%), linear-gradient(165deg, #ffffff 0%, #ececee 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -2px 4px rgba(0,0,0,0.06); }
+  .tgl-fd { opacity: 0; background: radial-gradient(100% 80% at 8% 0%, rgba(150,160,255,0.6) 0%, rgba(150,160,255,0) 62%), linear-gradient(155deg, rgba(120,120,140,0.78), rgba(52,52,64,0.88) 50%, rgba(34,34,44,0.96)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 1px 0 0 rgba(255,255,255,0.18); }
+  .tgl-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .tgl-ring, .tgl-glow { position: absolute; pointer-events: none; --tgl-ang: 25deg; --n1: rgba(255,170,30,0.95); --n2: #ffe3a0; background: conic-gradient(from calc(var(--tgl-ang) - 80deg), transparent 0deg, var(--n1) 40deg, var(--n2) 80deg, var(--n1) 120deg, transparent 165deg, transparent 360deg); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; transition: --tgl-ang 0.65s cubic-bezier(.45,.05,.3,1), --n1 0.5s, --n2 0.5s; }
+  .tgl-ring { inset: -2px; padding: 1.5px; border-radius: 17px; }
+  .tgl-glow { inset: -3px; padding: 5px; border-radius: 18px; filter: blur(6px); opacity: 0.9; }
+  html[data-theme="dark"] .tgl { background: #060608; box-shadow: inset 4px 4px 10px rgba(0,0,0,0.95), inset -2px -2px 6px rgba(255,255,255,0.05), 0 1px 0 rgba(255,255,255,0.04); }
+  html[data-theme="dark"] .tgl-thumb { transform: translateX(0); box-shadow: 0 8px 16px -2px rgba(0,0,0,0.7), 0 0 24px rgba(120,135,255,0.36); }
+  html[data-theme="dark"] .tgl-fl { opacity: 0; }
+  html[data-theme="dark"] .tgl-fd { opacity: 1; }
+  html[data-theme="dark"] .tgl-ring, html[data-theme="dark"] .tgl-glow { --tgl-ang: -135deg; --n1: rgba(135,150,255,0.95); --n2: #ffffff; }
+  @media (prefers-reduced-motion: reduce) { .tgl, .tgl-thumb, .tgl-face, .tgl-ring, .tgl-glow { transition: none; } }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+  ::view-transition-old(root) { z-index: 1; }
+  ::view-transition-new(root) { z-index: 2; }
+  html.tgl-fade :where(body, .card, .modal-card, input, a, h1, h2, .sub, .label, .hint, .muted, .num, .wallet-btn, button.secondary, .dep-row) { transition: background-color 0.45s, color 0.45s, border-color 0.45s, box-shadow 0.45s; }
+
+  /* ===== Dark theme ===== */
+  html[data-theme="dark"] { color-scheme: dark; }
+  html[data-theme="dark"] body { background: #0b1220; color: #e6edf9; }
+  html[data-theme="dark"] .sub,
+  html[data-theme="dark"] .card h2,
+  html[data-theme="dark"] .label,
+  html[data-theme="dark"] .hint,
+  html[data-theme="dark"] .muted,
+  html[data-theme="dark"] #account { color: #9db0d3; }
+  html[data-theme="dark"] .card { background: #131c2f; border-color: #263554; box-shadow: 0 4px 16px rgba(0,0,0,0.4); }
+  html[data-theme="dark"] .num { color: #6d9bff; }
+  html[data-theme="dark"] a { color: #8fb2ff; }
+  html[data-theme="dark"] button.secondary { background: #131c2f; color: #8fb2ff; border-color: #263554; }
+  html[data-theme="dark"] .dep-row { border-bottom-color: #263554; }
+  html[data-theme="dark"] .modal-card { background: #131c2f; }
+  html[data-theme="dark"] .modal-card h2 { color: #e6edf9; }
+  html[data-theme="dark"] .wallet-btn { background: #1a2540; color: #e6edf9; border-color: #263554; }
+  html[data-theme="dark"] .search-row input { background: #0f1729; color: #e6edf9; border-color: #263554; }
+  html[data-theme="dark"] #status.ok, html[data-theme="dark"] #walletMsg.ok, html[data-theme="dark"] #deployMsg.ok { color: #4ade80; }
+  html[data-theme="dark"] #status.pending, html[data-theme="dark"] #walletMsg.pending, html[data-theme="dark"] #deployMsg.pending { color: #fbbf24; }
+  html[data-theme="dark"] #status.err, html[data-theme="dark"] #walletMsg.err, html[data-theme="dark"] #deployMsg.err { color: #f87171; }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="topbar">
+    <button id="themeToggle" class="tgl" type="button" role="switch" aria-checked="false" aria-label="Toggle dark mode">
+      <span class="tgl-thumb">
+        <span class="tgl-glow"></span>
+        <span class="tgl-face tgl-fl"></span>
+        <span class="tgl-face tgl-fd"></span>
+        <canvas class="tgl-cv"></canvas>
+        <span class="tgl-ring"></span>
+      </span>
+    </button>
+  </div>
   <h1>GM on Base</h1>
   <p class="sub">Say GM onchain</p>
 
@@ -1040,6 +1106,134 @@
   renderDeployList();
   startNetwork();
   autoConnect();
+</script>
+<script>
+(function () {
+  var root = document.documentElement;
+  var btn = document.getElementById("themeToggle");
+  if (!btn) return;
+  var cv = btn.querySelector(".tgl-cv");
+  var ctx = cv.getContext("2d");
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var SIZE = 46, PITCH = 2.25, DOT = 1.65, DUR = 820;
+  var dpr = 1, cur = null, raf = 0;
+
+  function fit() {
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    cv.width = Math.round(SIZE * dpr);
+    cv.height = Math.round(SIZE * dpr);
+  }
+  function hash(i, j) { var s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }
+  function dot(i, j, a, rgb, l, k) { return { x: i * PITCH, y: j * PITCH, a: a, r: rgb[0], g: rgb[1], b: rgb[2], l: l, k: k || 1 }; }
+
+  function sunDots() {
+    var d = [], i, j;
+    for (j = -3; j <= 3; j++) for (i = -3; i <= 3; i++) {
+      if (i * i + j * j <= 10) d.push(dot(i, j, 0.82 + 0.18 * hash(i, j), [52, 52, 58], 0));
+    }
+    [[0,-5],[0,-6],[0,5],[0,6],[-5,0],[-6,0],[5,0],[6,0],[4,-4],[5,-5],[-4,-4],[-5,-5],[4,4],[5,5],[-4,4],[-5,5]].forEach(function (p) {
+      d.push(dot(p[0], p[1], 0.8, [52, 52, 58], 0));
+    });
+    return d;
+  }
+  function moonDots() {
+    var d = [], i, j;
+    for (j = -7; j <= 7; j++) for (i = -7; i <= 7; i++) {
+      if (Math.sqrt(Math.pow(i + 0.5, 2) + Math.pow(j - 0.3, 2)) > 5.0) continue;
+      var inB = Math.sqrt(Math.pow(i - 2.0, 2) + Math.pow(j + 1.3, 2)) <= 4.6;
+      if (!inB) d.push(dot(i, j, 0.9 + 0.1 * hash(i, j), [255, 255, 255], 1));
+      else if (((i + j) & 1) === 0) d.push(dot(i, j, 0.2, [200, 205, 235], 0));
+    }
+    [[5,-4,1],[4,-4,0.6],[6,-4,0.6],[5,-5,0.6],[5,-3,0.6],[2,-6,0.7],[1,-6,0.4],[3,-6,0.4],[2,-7,0.4],[2,-5,0.4]].forEach(function (p) {
+      d.push(dot(p[0], p[1], p[2], [235, 240, 255], 0.8, p[2] === 1 ? 1 : 0.8));
+    });
+    return d;
+  }
+
+  function paint(list, now, plan, t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(dpr, 0, 0, dpr, SIZE * dpr / 2, SIZE * dpr / 2);
+    for (var n = 0; n < list.length; n++) {
+      var x, y, a, r, g, b, l, k;
+      if (plan) {
+        var p = plan[n], A = p.A, B = p.B;
+        var lt = Math.max(0, Math.min(1, (t - p.dl) / (1 - 0.22)));
+        var e = lt < 0.5 ? 4 * lt * lt * lt : 1 - Math.pow(-2 * lt + 2, 3) / 2;
+        var u = 1 - e, w = Math.sin(lt * Math.PI);
+        x = u * u * A.x + 2 * u * e * p.cx + e * e * B.x + Math.sin(now / 55 + p.ph) * w * 1.1;
+        y = u * u * A.y + 2 * u * e * p.cy + e * e * B.y + Math.cos(now / 47 + p.ph) * w * 1.1;
+        a = A.a + (B.a - A.a) * e; r = A.r + (B.r - A.r) * e; g = A.g + (B.g - A.g) * e; b = A.b + (B.b - A.b) * e;
+        l = A.l + (B.l - A.l) * e; k = (A.k + (B.k - A.k) * e) * (1 - 0.3 * w);
+      } else {
+        var s = list[n]; x = s.x; y = s.y; a = s.a; r = s.r; g = s.g; b = s.b; l = s.l; k = s.k;
+      }
+      if (a <= 0.01) continue;
+      var sz = DOT * k;
+      ctx.fillStyle = "rgba(" + (r | 0) + "," + (g | 0) + "," + (b | 0) + "," + a.toFixed(3) + ")";
+      if (l > 0.05) { ctx.shadowColor = "rgba(190,200,255," + (0.9 * l).toFixed(2) + ")"; ctx.shadowBlur = 4 * dpr * l; }
+      else { ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; }
+      ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+    }
+  }
+  function drawStatic(theme) { cur = theme === "dark" ? moonDots() : sunDots(); paint(cur); }
+
+  function morph(theme) {
+    if (reduce) { drawStatic(theme); return; }
+    cancelAnimationFrame(raf);
+    var A = cur.slice(), B = (theme === "dark" ? moonDots() : sunDots()), final = B.slice(), i, q;
+    for (i = B.length - 1; i > 0; i--) { q = Math.floor(Math.random() * (i + 1)); var tmp = B[i]; B[i] = B[q]; B[q] = tmp; }
+    var n = Math.max(A.length, B.length), plan = [];
+    while (A.length < n) { var bb = B[A.length]; A.push({ x: bb.x * 0.3, y: bb.y * 0.3, a: 0, r: bb.r, g: bb.g, b: bb.b, l: 0, k: 0.6 }); }
+    while (B.length < n) { var aa = A[B.length]; B.push({ x: aa.x * 0.3, y: aa.y * 0.3, a: 0, r: aa.r, g: aa.g, b: aa.b, l: 0, k: 0.6 }); }
+    for (i = 0; i < n; i++) {
+      var ang = Math.random() * 6.2832, rad = Math.sqrt(Math.random()) * 9;
+      plan.push({ A: A[i], B: B[i], cx: Math.cos(ang) * rad, cy: Math.sin(ang) * rad, dl: Math.random() * 0.22, ph: Math.random() * 6.28 });
+    }
+    var t0 = performance.now();
+    (function step(now) {
+      var t = Math.min((now - t0) / DUR, 1);
+      paint(plan, now, plan, t);
+      if (t < 1) raf = requestAnimationFrame(step);
+      else { cur = final; paint(cur); }
+    })(t0);
+  }
+
+  function current() { return root.getAttribute("data-theme") === "dark" ? "dark" : "light"; }
+  function sync() { btn.setAttribute("aria-checked", current() === "dark" ? "true" : "false"); }
+
+  function change(next, x, y) {
+    function apply() {
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem("gmgn_theme", next); } catch (e) {}
+      sync();
+      morph(next);
+    }
+    if (reduce || !document.startViewTransition) {
+      root.classList.add("tgl-fade");
+      apply();
+      setTimeout(function () { root.classList.remove("tgl-fade"); }, 600);
+      return;
+    }
+    var vt = document.startViewTransition(apply);
+    var rad = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    vt.ready.then(function () {
+      root.animate(
+        { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + rad + "px at " + x + "px " + y + "px)"] },
+        { duration: 750, easing: "cubic-bezier(.4,0,.2,1)", pseudoElement: "::view-transition-new(root)" }
+      );
+    }).catch(function () {});
+  }
+
+  btn.addEventListener("click", function () {
+    var r = btn.getBoundingClientRect();
+    change(current() === "dark" ? "light" : "dark", r.left + r.width / 2, r.top + r.height / 2);
+  });
+  window.addEventListener("resize", function () { fit(); paint(cur); });
+  fit();
+  drawStatic(current());
+  sync();
+})();
 </script>
 </body>
 </html>
