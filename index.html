@@ -100,6 +100,15 @@ try {
   html[data-theme="dark"] #status.ok, html[data-theme="dark"] #walletMsg.ok, html[data-theme="dark"] #deployMsg.ok { color: #4ade80; }
   html[data-theme="dark"] #status.pending, html[data-theme="dark"] #walletMsg.pending, html[data-theme="dark"] #deployMsg.pending { color: #fbbf24; }
   html[data-theme="dark"] #status.err, html[data-theme="dark"] #walletMsg.err, html[data-theme="dark"] #deployMsg.err { color: #f87171; }
+
+  /* ===== Chains TVL chart ===== */
+  html .card.chains-card { background: #0a1214; border-color: #1d2b30; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); padding: 18px 14px 14px; }
+  html .card.chains-card h2 { color: #ffffff; font-size: 20px; font-weight: 700; margin: 0 0 4px 4px; }
+  .chains-card svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chains-card path.sl { cursor: pointer; transition: opacity 0.2s; }
+  #chainsInfo { text-align: center; font-size: 14px; color: #e9eef1; min-height: 20px; margin-top: 8px; }
+  #chainsMsg { text-align: center; font-size: 13px; color: #8fa1a8; min-height: 18px; padding: 24px 0; }
+  html .card.chains-card .hint { color: #8fa1a8; text-align: center; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -141,6 +150,13 @@ try {
       <div class="stat"><div class="num sm" id="nTvl">-</div><div class="label">Base TVL</div><div class="hint">source: DefiLlama</div></div>
     </div>
     <div class="hint center" id="netNote" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="card chains-card">
+    <h2>Chains TVL</h2>
+    <div id="chainsBox"><div id="chainsMsg">Loading...</div></div>
+    <div id="chainsInfo"></div>
+    <div class="hint" id="chainsHint">source: DefiLlama</div>
   </div>
 
   <div class="card">
@@ -1233,6 +1249,160 @@ try {
   fit();
   drawStatic(current());
   sync();
+})();
+</script>
+<script>
+(function () {
+  var API = "https://gm-gas.vahid-0b6.workers.dev/chains";
+  var DIRECT = "https://api.llama.fi/v2/chains";
+  var POLL = 30000, FONT = 10.5, GAP = 13;
+  var COLORS = {
+    "Ethereum": "#1f67d3", "Solana": "#ed5e18", "Tron": "#039c88", "Base": "#9881db", "BSC": "#825b0c",
+    "Hyperliquid L1": "#4f9a31", "Arbitrum": "#a538a1", "Robinhood Chain": "#087357", "Monad": "#e05f7d",
+    "Polygon": "#ca254f", "Others": "#898d90"
+  };
+  var SPARE = ["#d9a520", "#2ab3d6", "#e4572e", "#7b6cf6", "#5fbf6a", "#c46ac9", "#e89bb0", "#4c8f9c", "#b5a642", "#8a6f5a"];
+  var box = document.getElementById("chainsBox");
+  var info = document.getElementById("chainsInfo");
+  var hint = document.getElementById("chainsHint");
+  if (!box) return;
+  var mctx = document.createElement("canvas").getContext("2d");
+  var items = null, shown = null, hov = -1, raf = 0, lastSig = "", busy = false, total = 0;
+
+  function fmtUsd(n) {
+    if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+    if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
+    return "$" + Math.round(n).toLocaleString("en-US");
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function tw(s) { mctx.font = FONT + "px Arial, Helvetica, sans-serif"; return mctx.measureText(s).width; }
+
+  function normalize(j) {
+    var list, sum, top, rest;
+    if (Array.isArray(j)) {
+      list = j.filter(function (c) { return c && typeof c.tvl === "number" && c.tvl > 0 && c.name; })
+        .map(function (c) { return { name: String(c.name), tvl: c.tvl }; })
+        .sort(function (a, b) { return b.tvl - a.tvl; });
+      sum = list.reduce(function (s, c) { return s + c.tvl; }, 0);
+      top = list.slice(0, 10);
+      rest = list.slice(10).reduce(function (s, c) { return s + c.tvl; }, 0);
+      j = { total: sum, chains: top, others: rest };
+    }
+    if (!j || !(j.total > 0) || !Array.isArray(j.chains) || !j.chains.length) throw new Error("bad data");
+    var out = j.chains.map(function (c) { return { name: c.name, tvl: c.tvl }; });
+    if (j.others > 0) out.push({ name: "Others", tvl: j.others });
+    var spare = 0;
+    out.forEach(function (c) { c.color = COLORS[c.name] || SPARE[spare++ % SPARE.length]; c.f = c.tvl / j.total; });
+    return { items: out, total: j.total };
+  }
+
+  function fetchJson(url) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 8000);
+    return fetch(url, { signal: ctrl.signal, cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    }).finally(function () { clearTimeout(timer); });
+  }
+  function load() {
+    return fetchJson(API).then(normalize).catch(function () { return fetchJson(DIRECT).then(normalize); });
+  }
+
+  function pt(cx, cy, r, th) { return [cx + r * Math.sin(th), cy - r * Math.cos(th)]; }
+
+  function render(fr) {
+    var W = Math.max(260, box.clientWidth), n = items.length, i;
+    var ang = [], a = 0, left = [], right = [], texts = [];
+    for (i = 0; i < n; i++) {
+      var a0 = a, a1 = a + fr[i] * 2 * Math.PI; a = a1;
+      var mid = (a0 + a1) / 2;
+      ang.push([a0, a1, mid]);
+      texts.push(items[i].name + ": (" + (fr[i] * 100).toFixed(2) + "%)");
+      (Math.sin(mid) >= 0 ? right : left).push(i);
+    }
+    var maxL = 0, maxR = 0;
+    left.forEach(function (k) { maxL = Math.max(maxL, tw(texts[k])); });
+    right.forEach(function (k) { maxR = Math.max(maxR, tw(texts[k])); });
+    var lead = 16;
+    var rOut = (W - maxL - maxR - 2 * lead - 14) / 2;
+    var inK = -1;
+    if (right.length === 1 && fr[right[0]] >= 0.3 && rOut < 64) { inK = right[0]; right = []; }
+    var r = Math.max(36, Math.min(110, inK >= 0 ? (W - maxL - lead - 14) / 2 : rOut));
+    var cx = 6 + maxL + lead + r, cy = r + 26;
+    var H = 2 * r + 52;
+    var ly = {};
+    [left, right].forEach(function (side) {
+      var arr = side.map(function (k) { return { k: k, y: pt(cx, cy, r + 10, ang[k][2])[1] }; }).sort(function (p, q) { return p.y - q.y; });
+      var p;
+      for (p = 0; p < arr.length; p++) { if (p === 0) arr[p].y = Math.max(arr[p].y, 8); else arr[p].y = Math.max(arr[p].y, arr[p - 1].y + GAP); }
+      for (p = arr.length - 1; p >= 0; p--) { if (p === arr.length - 1) arr[p].y = Math.min(arr[p].y, H - 8); else arr[p].y = Math.min(arr[p].y, arr[p + 1].y - GAP); }
+      arr.forEach(function (o) { ly[o.k] = o.y; });
+    });
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Chains ranked by TVL" font-family="Arial, Helvetica, sans-serif" font-size="' + FONT + '">';
+    var lines = "", paths = "", labels = "";
+    for (i = 0; i < n; i++) {
+      var it = items[i], A = ang[i], big = A[1] - A[0] > Math.PI ? 1 : 0;
+      var off = i === hov ? 4 : 0, ox = off * Math.sin(A[2]), oy = -off * Math.cos(A[2]);
+      var p0 = pt(cx + ox, cy + oy, r, A[0]), p1 = pt(cx + ox, cy + oy, r, A[1]);
+      var d = "M" + (cx + ox).toFixed(2) + "," + (cy + oy).toFixed(2) + " L" + p0[0].toFixed(2) + "," + p0[1].toFixed(2) +
+        " A" + r + "," + r + " 0 " + big + " 1 " + p1[0].toFixed(2) + "," + p1[1].toFixed(2) + " Z";
+      paths += '<path class="sl" data-i="' + i + '" d="' + d + '" fill="' + it.color + '" stroke="#0a1214" stroke-width="1"' + (hov >= 0 && i !== hov ? ' opacity="0.55"' : "") + "/>";
+      var isR = Math.sin(A[2]) >= 0;
+      if (i === inK) {
+        var ip = pt(cx + ox, cy + oy, r * 0.52, A[2]), px = ip[0].toFixed(1);
+        labels += '<text y="' + ip[1].toFixed(1) + '" text-anchor="middle" fill="#ffffff" pointer-events="none"><tspan x="' + px + '" dy="-0.2em">' + esc(items[i].name) + ':</tspan><tspan x="' + px + '" dy="1.25em">(' + (fr[i] * 100).toFixed(2) + '%)</tspan></text>';
+        continue;
+      }
+      var e0 = pt(cx, cy, r, A[2]), e1 = pt(cx, cy, r + 9, A[2]);
+      var xl = isR ? cx + r + lead : cx - r - lead;
+      lines += '<polyline fill="none" stroke="' + it.color + '" stroke-width="1" points="' + e0[0].toFixed(1) + "," + e0[1].toFixed(1) + " " + e1[0].toFixed(1) + "," + e1[1].toFixed(1) + " " + xl.toFixed(1) + "," + ly[i].toFixed(1) + '"/>';
+      labels += '<text x="' + (xl + (isR ? 4 : -4)).toFixed(1) + '" y="' + ly[i].toFixed(1) + '" dy="0.35em" text-anchor="' + (isR ? "start" : "end") + '" fill="#e9eef1">' + esc(texts[i]) + "</text>";
+    }
+    box.innerHTML = s + lines + paths + labels + "</svg>";
+    info.textContent = hov >= 0
+      ? items[hov].name + ": " + fmtUsd(items[hov].tvl) + " (" + (items[hov].f * 100).toFixed(2) + "%)"
+      : "Total TVL: " + fmtUsd(total);
+  }
+
+  function animateTo(next) {
+    var sameSet = items && items.length === next.items.length && items.every(function (c, i) { return c.name === next.items[i].name; });
+    var from = sameSet && shown ? shown.slice() : null;
+    items = next.items; total = next.total;
+    cancelAnimationFrame(raf);
+    var to = items.map(function (c) { return c.f; });
+    if (!from || matchMedia("(prefers-reduced-motion: reduce)").matches) { shown = to; render(shown); return; }
+    var t0 = performance.now(), DUR = 700;
+    (function step(now) {
+      var t = Math.min((now - t0) / DUR, 1), e = 1 - Math.pow(1 - t, 3);
+      shown = to.map(function (v, i) { return from[i] + (v - from[i]) * e; });
+      render(shown);
+      if (t < 1) raf = requestAnimationFrame(step);
+    })(t0);
+  }
+
+  function refresh() {
+    if (busy) return;
+    busy = true;
+    load().then(function (d) {
+      var sig = d.items.map(function (c) { return c.name + ":" + Math.round(c.tvl); }).join("|");
+      if (sig !== lastSig || !shown) { lastSig = sig; animateTo(d); }
+      var t = new Date();
+      hint.textContent = "source: DefiLlama, checked " + t.toLocaleTimeString([], { hour12: false });
+    }).catch(function () {
+      if (!shown) box.innerHTML = '<div id="chainsMsg">Chart data is unavailable right now. Retrying...</div>';
+    }).then(function () { busy = false; });
+  }
+
+  function setHover(i) { if (i !== hov) { hov = i; if (shown) render(shown); } }
+  box.addEventListener("pointerover", function (e) { var p = e.target.closest && e.target.closest("path.sl"); if (p) setHover(+p.getAttribute("data-i")); });
+  box.addEventListener("pointerleave", function () { setHover(-1); });
+  box.addEventListener("click", function (e) { var p = e.target.closest && e.target.closest("path.sl"); setHover(p ? (+p.getAttribute("data-i") === hov ? -1 : +p.getAttribute("data-i")) : -1); });
+  var rt = 0;
+  window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (shown) render(shown); }, 120); });
+  setInterval(function () { if (!document.hidden) refresh(); }, POLL);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
+  window.addEventListener("online", refresh);
+  refresh();
 })();
 </script>
 </body>
