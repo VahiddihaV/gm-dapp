@@ -200,6 +200,26 @@ try {
   .d-note { font-size: 12px; color: var(--d-mut); margin-top: 10px; line-height: 1.5; }
   .d-err { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--d-down); color: var(--d-down); font-size: 13px; }
   @media (max-width: 520px) { .d-tiles { grid-template-columns: repeat(2, 1fr); } .d-tile .v { font-size: 19px; } }
+
+  /* ===== Wallet Checker view ===== */
+  .wc { --h0: rgba(16,24,40,0.07); --h1: #cfe0ff; --h2: #9dbcff; --h3: #5f8dff; --h4: #2f63f5; --h5: #1034b5; }
+  html[data-theme="dark"] .wc { --h0: rgba(255,255,255,0.07); --h1: #1f3a78; --h2: #2c5bc4; --h3: #4a7cf0; --h4: #7aa2ff; --h5: #c4d8ff; }
+  .wc-form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .wc-form input { flex: 1 1 260px; min-width: 0; background: var(--d-card); color: var(--d-tx); border: 1px solid var(--d-bd); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+  .wc-form input:focus { outline: 2px solid var(--d-a); outline-offset: 1px; }
+  .wc-form .d-btn { padding: 8px 14px; }
+  .wc-heat svg { min-width: 560px; }
+  .wc-heat { overflow-x: auto; }
+  .wc-legend { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--d-mut); margin-top: 8px; flex-wrap: wrap; }
+  .wc-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+  .wc-warn { border-color: #d99a00; color: #b87a00; }
+  html[data-theme="dark"] .wc-warn { border-color: #e0b341; color: #e0b341; }
+  .wc-bar { display: flex; height: 16px; border-radius: 8px; overflow: hidden; margin: 6px 0 12px; background: var(--d-grid); }
+  .wc-bar span { display: block; height: 100%; }
+  .wc-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  .wc-prog { font-size: 12px; color: var(--d-mut); margin-bottom: 6px; }
+  .wc-addr { color: var(--d-a); text-decoration: none; }
+  .wc-addr:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -361,6 +381,47 @@ try {
       <div class="d-err" id="dErr" hidden></div>
     </section>
     <div class="pz-toast" id="pzToast" role="status"></div>
+    <section class="dash wc" id="wc" hidden>
+      <div class="d-top">
+        <button type="button" class="d-btn" id="wcBack">&larr; Back to map</button>
+        <h1>Wallet Checker &middot; Base</h1>
+        <span class="d-src" id="wcUpdated"></span>
+      </div>
+      <div class="wc-form">
+        <input id="wcInput" type="text" placeholder="Paste a wallet address (0x...)" autocomplete="off" spellcheck="false">
+        <button type="button" class="d-btn on" id="wcGo">Analyze</button>
+        <button type="button" class="d-btn" id="wcMine">Use my connected wallet</button>
+      </div>
+      <div class="d-err" id="wcErr" hidden></div>
+      <div class="d-empty" id="wcLoad" hidden>Reading the wallet history. Large wallets can take up to a minute.</div>
+      <div id="wcOut" hidden>
+        <div class="d-sec"><h2>Overview</h2><span class="d-src" id="wcSrc"></span></div>
+        <div class="d-tiles" id="wcTiles"></div>
+        <div class="d-err wc-warn" id="wcWarn" hidden></div>
+        <div class="d-sec"><h2>Activity timeline</h2><span class="d-src">UTC &middot; successful outgoing transactions</span></div>
+        <div class="d-card">
+          <div class="d-card-h"><span class="t">Transactions over time</span><span class="rg" id="wcRg"></span></div>
+          <div class="d-val" id="wcTlVal"></div><div class="d-chart" id="wcTl"></div>
+        </div>
+        <div class="d-sec"><h2>Transaction heatmap</h2><span class="d-src">last 12 months</span></div>
+        <div class="d-card">
+          <div class="d-val" id="wcHeatVal">&nbsp;</div>
+          <div class="d-chart wc-heat" id="wcHeat"></div>
+          <div class="wc-legend" id="wcLegend"></div>
+        </div>
+        <div class="d-tiles" id="wcStreaks" style="margin-top:10px"></div>
+        <div class="d-sec"><h2>Transaction distribution</h2><span class="d-src">UTC time</span></div>
+        <div class="d-charts">
+          <div class="d-card"><div class="d-card-h"><span class="t">By hour of day</span></div><div class="d-val" id="wcHrVal">&nbsp;</div><div class="d-chart" id="wcHr"></div></div>
+          <div class="d-card"><div class="d-card-h"><span class="t">By weekday</span></div><div class="d-val" id="wcWdVal">&nbsp;</div><div class="d-chart" id="wcWd"></div></div>
+          <div class="d-card"><div class="d-card-h"><span class="t">By calendar month</span></div><div class="d-val" id="wcMoVal">&nbsp;</div><div class="d-chart" id="wcMo"></div></div>
+        </div>
+        <div class="d-tiles" id="wcPeaks" style="margin-top:10px"></div>
+        <div class="d-sec"><h2>Contract diversity</h2><span class="d-src" id="wcDivSrc">source: Blockscout</span></div>
+        <div class="d-card" id="wcDiv"><div class="d-empty">Waiting for the wallet data...</div></div>
+        <div class="d-note">Only successful transactions sent by this wallet are counted, so failed transactions, incoming transfers, internal contract calls and smart account (UserOps) activity are not included. Times are in UTC and show when transactions happened, not when the owner was online. Contract categories come from simple keyword rules on the public contract name, token type and tags; they can be wrong or incomplete, and gaming contracts are not detected.</div>
+      </div>
+    </section>
   </main>
 
 <div class="wrap">
@@ -1851,28 +1912,36 @@ try {
     });
   }
 
+  var wcEl = document.getElementById("wc");
+  var HASHES = { 0: "dashboard", 1: "wallet" };
   function mark(i) { Array.prototype.forEach.call(items, function (li, k) { li.classList.toggle("cur", k === i); }); }
+  function hideViews() { dash.hidden = true; if (wcEl) wcEl.hidden = true; shown = false; clearInterval(timer); }
+  function enter(i) { pz.hidden = true; if (cap) cap.hidden = true; if (stage) stage.classList.add("in-view"); mark(i); window.scrollTo(0, 0); }
   function showDash() {
-    shown = true; pz.hidden = true; if (cap) cap.hidden = true; dash.hidden = false;
-    if (stage) stage.classList.add("in-view");
-    mark(0);
-    load(); clearInterval(timer);
+    hideViews(); enter(0);
+    shown = true; dash.hidden = false;
+    load();
     timer = setInterval(function () { if (!document.hidden && shown) load(); }, POLL);
   }
+  function showWallet() { hideViews(); enter(1); wcEl.hidden = false; }
   function showMap() {
-    shown = false; dash.hidden = true; pz.hidden = false; if (cap) cap.hidden = false;
+    hideViews(); pz.hidden = false; if (cap) cap.hidden = false;
     if (stage) stage.classList.remove("in-view");
-    mark(-1); clearInterval(timer);
+    mark(-1);
   }
   function say(msg) {
     toast.textContent = msg; toast.classList.add("show");
     clearTimeout(toastT); toastT = setTimeout(function () { toast.classList.remove("show"); }, 2400);
   }
+  function route() {
+    if (location.hash === "#dashboard") showDash();
+    else if (location.hash === "#wallet" && wcEl) showWallet();
+    else showMap();
+  }
   function openSection(i) {
-    if (i === 0) { if (location.hash !== "#dashboard") location.hash = "dashboard"; else showDash(); }
+    if (HASHES[i] !== undefined && (i !== 1 || wcEl)) { if (location.hash !== "#" + HASHES[i]) location.hash = HASHES[i]; else route(); }
     else say(NAMES[i] + " is coming soon");
   }
-  function route() { if (location.hash === "#dashboard") showDash(); else showMap(); }
 
   document.addEventListener("pz:open", function (e) { openSection(e.detail); });
   $("dBack").addEventListener("click", function () { location.hash = "map"; });
@@ -1882,6 +1951,255 @@ try {
   window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (shown && data) drawCharts(); }, 150); });
   buildRanges();
   route();
+})();
+</script>
+<script>
+(function () {
+  var API = "https://gm-gas.vahid-0b6.workers.dev";
+  var wc = document.getElementById("wc");
+  if (!wc) return;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function compact(n) {
+    if (n === null || n === undefined || !isFinite(n)) return "-";
+    var a = Math.abs(n);
+    if (a >= 1e9) return (n / 1e9).toFixed(2) + "B";
+    if (a >= 1e6) return (n / 1e6).toFixed(2) + "M";
+    if (a >= 1e4) return (n / 1e3).toFixed(1) + "K";
+    return Math.round(n).toLocaleString("en-US");
+  }
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  var WDFULL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  function dstr(ymd) { var p = ymd.split("-"); return MON[+p[1] - 1] + " " + (+p[2]) + ", " + p[0]; }
+  function mstr(ym) { var p = ym.split("-"); return MON[+p[1] - 1] + " " + p[0]; }
+  function msDate(ms) { return new Date(ms).toISOString().slice(0, 10); }
+  function ymd(t) { return new Date(t).toISOString().slice(0, 10); }
+  var DAY = 86400000;
+  var run = 0, st = null, tlRange = "90D";
+  var CAT_COLOR = { DEX: "#1753f2", DeFi: "#0f9d8a", NFT: "#e5484d", Bridge: "#f5a524", Token: "#7c5cf0", Governance: "#d946a8", Account: "#64748b", Other: "#94a3b8", Unverified: "#cbd5e1" };
+
+  function tile(label, value, sub) { return '<div class="d-tile"><div class="l">' + esc(label) + '</div><div class="v">' + esc(value) + '</div><div class="s">' + esc(sub || "") + "</div></div>"; }
+
+  function getJson(url, ms) {
+    var ctrl = new AbortController(), t = setTimeout(function () { ctrl.abort(); }, ms || 30000);
+    return fetch(url, { signal: ctrl.signal, cache: "no-store" }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j && j.error ? j.error : "http " + r.status);
+        return j;
+      });
+    }).finally(function () { clearTimeout(t); });
+  }
+
+  /* ---------- bar chart with hover readout ---------- */
+  function bars(hostId, valId, items, color, labelEvery) {
+    var host = $(hostId), valEl = $(valId), n = items.length;
+    var W = Math.max(240, host.clientWidth || 300), H = 170, pl = 38, pr = 6, pt = 8, pb = 22, i;
+    var max = 1;
+    for (i = 0; i < n; i++) if (items[i].v > max) max = items[i].v;
+    var iw = (W - pl - pr) / n, bw = Math.max(1, iw * 0.78);
+    function Y(v) { return pt + (1 - v / max) * (H - pt - pb); }
+    var g = "", k;
+    for (k = 0; k < 3; k++) { var gv = (max * k) / 2, gy = Y(gv); g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="var(--d-grid)"/><text x="' + (pl - 4) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end">' + compact(gv) + "</text>"; }
+    var rects = "", lbl = "";
+    for (i = 0; i < n; i++) {
+      var x = pl + i * iw + (iw - bw) / 2, y = Y(items[i].v);
+      rects += '<rect class="b" data-i="' + i + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, H - pb - y).toFixed(1) + '" rx="1.5" fill="' + color + '"/>';
+      if (i % labelEvery === 0 || i === n - 1 && n < 14) lbl += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(items[i].label) + "</text>";
+    }
+    host.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '">' + g + rects + lbl + '<rect x="' + pl + '" y="0" width="' + (W - pl - pr) + '" height="' + H + '" fill="transparent" class="hit"/></svg>';
+    valEl.innerHTML = items.length ? "&nbsp;" : "";
+    var svg = host.querySelector("svg"), all = svg.querySelectorAll(".b"), cur = -1;
+    function pick(e) {
+      var r = svg.getBoundingClientRect(), x2 = ((e.clientX - r.left) / r.width) * W;
+      var idx = Math.max(0, Math.min(n - 1, Math.floor((x2 - pl) / iw)));
+      if (idx === cur) return; cur = idx;
+      Array.prototype.forEach.call(all, function (b, j) { b.setAttribute("opacity", j === idx ? "1" : "0.45"); });
+      valEl.innerHTML = "<b>" + esc(items[idx].tip) + "</b>";
+    }
+    svg.addEventListener("pointermove", pick); svg.addEventListener("pointerdown", pick);
+    svg.addEventListener("pointerleave", function () { cur = -1; Array.prototype.forEach.call(all, function (b) { b.setAttribute("opacity", "1"); }); valEl.innerHTML = "&nbsp;"; });
+  }
+
+  /* ---------- timeline ---------- */
+  function timelineItems(a) {
+    var now = Date.now(), items = [], i;
+    if (tlRange === "7D" || tlRange === "30D" || tlRange === "90D") {
+      var days = parseInt(tlRange, 10), today = Date.parse(msDate(now) + "T00:00:00Z");
+      for (i = days - 1; i >= 0; i--) { var d = ymd(today - i * DAY), v = (a.heat && a.heat[d]) || 0; items.push({ v: v, label: MON[+d.slice(5, 7) - 1] + " " + (+d.slice(8)), tip: dstr(d) + ": " + v + " transactions" }); }
+      return { items: items, every: days <= 7 ? 1 : Math.ceil(days / 6) };
+    }
+    var map = {}; (a.monthly || []).forEach(function (m) { map[m[0]] = m[1]; });
+    var nowM = msDate(now).slice(0, 7), first = (a.monthly && a.monthly.length) ? a.monthly[0][0] : nowM;
+    var count = tlRange === "1Y" ? 12 : 0, y = +nowM.slice(0, 4), m = +nowM.slice(5, 7), keys = [];
+    for (;;) { keys.unshift(y + "-" + (m < 10 ? "0" : "") + m); m--; if (m === 0) { m = 12; y--; } if (count ? keys.length >= count : keys[0] <= first) break; if (keys.length > 120) break; }
+    keys.forEach(function (k) { var v = map[k] || 0; items.push({ v: v, label: MON[+k.slice(5) - 1] + (k.slice(5) === "01" ? " " + k.slice(2, 4) : ""), tip: mstr(k) + ": " + v + " transactions" }); });
+    return { items: items, every: Math.max(1, Math.ceil(items.length / 8)) };
+  }
+  function drawTimeline() {
+    if (!st) return;
+    var t = timelineItems(st.d.analytics);
+    bars("wcTl", "wcTlVal", t.items, "var(--d-a)", t.every);
+  }
+
+  /* ---------- heatmap ---------- */
+  function level(n) { return n <= 0 ? 0 : n <= 3 ? 1 : n <= 10 ? 2 : n <= 25 ? 3 : n <= 50 ? 4 : 5; }
+  function drawHeat(a) {
+    var cell = 11, gap = 3, pl = 26, pt = 16, today = Date.parse(msDate(Date.now()) + "T00:00:00Z");
+    var startRaw = today - 364 * DAY, start = startRaw - new Date(startRaw).getUTCDay() * DAY;
+    var cols = Math.ceil((today - start) / DAY / 7 + 1 / 7), W = pl + cols * (cell + gap), H = pt + 7 * (cell + gap);
+    var rects = "", months = "", lastM = -1, c, r;
+    for (c = 0; c < cols; c++) {
+      for (r = 0; r < 7; r++) {
+        var t = start + (c * 7 + r) * DAY;
+        if (t > today) break;
+        var d = ymd(t), v = (a.heat && a.heat[d]) || 0;
+        rects += '<rect data-d="' + d + '" data-v="' + v + '" x="' + (pl + c * (cell + gap)) + '" y="' + (pt + r * (cell + gap)) + '" width="' + cell + '" height="' + cell + '" rx="2" fill="var(--h' + level(v) + ')"/>';
+        if (r === 0) { var mo = new Date(t).getUTCMonth(); if (mo !== lastM) { months += '<text x="' + (pl + c * (cell + gap)) + '" y="10">' + MON[mo] + "</text>"; lastM = mo; } }
+      }
+    }
+    var dl = "";["Mon", "Wed", "Fri"].forEach(function (n, i) { dl += '<text x="0" y="' + (pt + (1 + i * 2) * (cell + gap) + 9) + '">' + n + "</text>"; });
+    var host = $("wcHeat"), val = $("wcHeatVal");
+    host.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '">' + months + dl + rects + "</svg>";
+    function show(e) { var el = e.target; if (el && el.getAttribute && el.getAttribute("data-d")) val.innerHTML = "<b>" + dstr(el.getAttribute("data-d")) + "</b> &middot; " + el.getAttribute("data-v") + " transactions"; }
+    var svg = host.querySelector("svg");
+    svg.addEventListener("pointermove", show); svg.addEventListener("pointerdown", show);
+    svg.addEventListener("pointerleave", function () { val.innerHTML = "&nbsp;"; });
+    $("wcLegend").innerHTML = "Less " + [0, 1, 2, 3, 4, 5].map(function (l) { return '<i style="background:var(--h' + l + ')"></i>'; }).join("") + " More &nbsp;&middot;&nbsp; 1-3, 4-10, 11-25, 26-50, 50+ transactions per day";
+  }
+
+  /* ---------- distribution ---------- */
+  function argmax(arr) { var b = 0; arr.forEach(function (v, i) { if (v > arr[b]) b = i; }); return b; }
+  function drawDist(a, d) {
+    if (!a.hours || !a.wdays) return;
+    var hrs = a.hours.map(function (v, i) { return { v: v, label: i + "h", tip: (i < 10 ? "0" : "") + i + ":00 UTC: " + v + " transactions" }; });
+    bars("wcHr", "wcHrVal", hrs, "var(--d-a)", 4);
+    var order = [1, 2, 3, 4, 5, 6, 0], wd = order.map(function (k, i) { return { v: a.wdays[k], label: WD[i], tip: WDFULL[i] + ": " + a.wdays[k] + " transactions" }; });
+    bars("wcWd", "wcWdVal", wd, "var(--d-b)", 1);
+    var mo = new Array(12).fill(0);
+    (a.monthly || []).forEach(function (m) { mo[+m[0].slice(5) - 1] += m[1]; });
+    bars("wcMo", "wcMoVal", mo.map(function (v, i) { return { v: v, label: MON[i], tip: MON[i] + " (all years): " + v + " transactions" }; }), "var(--d-c)", 2);
+    var bh = argmax(a.hours), bw = argmax(order.map(function (k) { return a.wdays[k]; })), bm = argmax(mo);
+    var first = d.firstAny || a.firstSent, days = first ? Math.max(1, Math.ceil((Date.now() - first) / DAY)) : null;
+    $("wcPeaks").innerHTML = [
+      tile("Most active hour", a.total ? (bh < 10 ? "0" : "") + bh + ":00 UTC" : "-", a.hours[bh] + " transactions"),
+      tile("Most active weekday", a.total ? WDFULL[bw] : "-"),
+      tile("Most active month", a.total && mo[bm] ? MON[bm] : "-", "across all years"),
+      tile("Avg transactions per day", days ? (a.total / days).toFixed(2) : "-", "since first activity")
+    ].join("");
+  }
+
+  /* ---------- overview + streaks ---------- */
+  function drawOverview(d) {
+    var a = d.analytics, now = Date.now(), first = d.firstAny || a.firstSent;
+    var ageDays = first ? Math.floor((now - first) / DAY) : null;
+    var bal = d.balWei ? Number(d.balWei) / 1e18 : null;
+    var usd = bal !== null && d.price ? bal * d.price : null;
+    var vol = d.vol ? Number(d.vol) / 1e18 : null;
+    $("wcTiles").innerHTML = [
+      tile("Wallet age", ageDays === null ? "-" : ageDays.toLocaleString("en-US") + " days", first ? "since " + dstr(msDate(first)) : ""),
+      tile("Total transactions", compact(d.count), d.countSource === "nonce" ? "from the account nonce" : "listed outgoing"),
+      tile("Active days", compact(a.activeDays), "days with a transaction"),
+      tile("Unique contracts", compact(d.contracts), "known " + d.consKnown + " of " + d.consTotal + " destinations"),
+      tile("ETH balance", bal === null ? "-" : bal < 0.0001 ? "<0.0001" : bal.toFixed(4), usd === null ? "" : "~$" + usd.toFixed(2)),
+      tile("ETH sent", vol === null ? "-" : vol.toFixed(4), "total volume"),
+      tile("Last activity", a.lastSent ? dstr(msDate(a.lastSent)) : "-", "last sent transaction")
+    ].join("");
+    $("wcSrc").textContent = "source: Alchemy, Base RPC";
+    var w = [];
+    if (d.truncated) w.push("This wallet has more transactions than the data service reads at once, so the charts cover its oldest transactions only.");
+    if (d.unlisted > 0) w.push(d.unlisted + " transactions are not in the list (for example failed transactions or smart account activity), so the charts are lower than the total.");
+    var wb = $("wcWarn"); wb.hidden = !w.length; wb.textContent = w.join(" ");
+    $("wcStreaks").innerHTML = [
+      tile("Longest streak", a.longestStreak + " days", a.longestStreakEnd ? "ended " + dstr(a.longestStreakEnd) : ""),
+      tile("Current streak", a.currentStreak + " days", "UTC days in a row"),
+      tile("Most active day", a.mostActiveDay ? a.mostActiveDay.count + " tx" : "-", a.mostActiveDay ? dstr(a.mostActiveDay.date) : ""),
+      tile("Avg per active day", a.avgPerActiveDay ? a.avgPerActiveDay.toFixed(2) : "-", "transactions")
+    ].join("");
+  }
+
+  /* ---------- contract diversity ---------- */
+  function shortA(a) { return a.slice(0, 6) + "..." + a.slice(-4); }
+  function renderMix(r, final) {
+    var box = $("wcDiv");
+    if (!r.total) { box.innerHTML = '<div class="d-empty">No contract interactions found for this wallet.</div>'; return; }
+    var cats = Object.keys(r.mix).sort(function (x, y) { return r.mix[y].interactions - r.mix[x].interactions; });
+    var sum = cats.reduce(function (s, c) { return s + r.mix[c].interactions; }, 0) || 1;
+    var h = '<div class="wc-prog">' + (final ? "Classified " + r.classified + " of " + r.total + " contracts" : "Classifying contracts: " + r.classified + " of " + r.total + "...") + " &middot; " + r.knownContracts + " of " + r.consTotal + " destination addresses are contracts</div>";
+    h += '<div class="wc-bar">' + cats.map(function (c) { return '<span style="width:' + (r.mix[c].interactions / sum * 100).toFixed(2) + "%;background:" + (CAT_COLOR[c] || "#94a3b8") + '" title="' + esc(c) + '"></span>'; }).join("") + "</div>";
+    h += '<table class="d-table"><tr><th>Category</th><th>Interactions</th><th>Share</th><th>Contracts</th></tr>';
+    cats.forEach(function (c) { var m = r.mix[c]; h += '<tr><td><span class="wc-dot" style="background:' + (CAT_COLOR[c] || "#94a3b8") + '"></span>' + esc(c) + "</td><td>" + m.interactions.toLocaleString("en-US") + "</td><td>" + (m.interactions / sum * 100).toFixed(1) + "%</td><td>" + m.contracts + "</td></tr>"; });
+    h += "</table>";
+    if (r.top && r.top.length) {
+      h += '<table class="d-table" style="margin-top:12px"><tr><th>Most used contracts</th><th>Category</th><th>Interactions</th></tr>';
+      r.top.forEach(function (t) { h += '<tr><td><a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/address/' + t.address + '">' + esc(t.name || shortA(t.address)) + "</a></td><td>" + esc(t.cat) + "</td><td>" + t.count.toLocaleString("en-US") + "</td></tr>"; });
+      h += "</table>";
+    }
+    h += '<div class="d-src" style="margin-top:8px">Shares use the classified contracts only (' + (r.totalInteractions ? Math.round(r.classifiedInteractions / r.totalInteractions * 100) : 0) + "% of contract interactions so far).</div>";
+    box.innerHTML = h;
+  }
+  async function classify(addr, my) {
+    $("wcDiv").innerHTML = '<div class="d-empty">Classifying contracts...</div>';
+    for (var i = 0; i < 12; i++) {
+      var r;
+      try { r = await getJson(API + "/contracts?address=" + addr, 60000); }
+      catch (e) { if (my === run) $("wcDiv").innerHTML = '<div class="d-empty">Could not classify contracts: ' + esc(e.message || e) + "</div>"; return; }
+      if (my !== run) return;
+      renderMix(r, r.done);
+      if (r.done || !r.total) return;
+      await sleep(250);
+    }
+  }
+
+  /* ---------- flow ---------- */
+  function setErr(msg) { var e = $("wcErr"); e.hidden = !msg; e.textContent = msg || ""; }
+  async function analyze(raw) {
+    var addr = String(raw || "").trim().toLowerCase();
+    if (!/^0x[0-9a-f]{40}$/.test(addr)) { setErr("Enter a valid 0x wallet address."); return; }
+    var my = ++run;
+    setErr(""); $("wcOut").hidden = true; $("wcLoad").hidden = false; $("wcGo").disabled = true;
+    var d;
+    try { d = await getJson(API + "/score?address=" + addr + "&light=1", 90000); }
+    catch (e) { if (my !== run) return; $("wcLoad").hidden = true; $("wcGo").disabled = false; setErr("Could not read this wallet: " + (e.name === "AbortError" ? "the request took too long" : (e.message || e)) + ". Try again in a moment."); return; }
+    if (my !== run) return;
+    $("wcGo").disabled = false; $("wcLoad").hidden = true;
+    if (!d.analytics) { setErr("The data service is an older version. Deploy the latest worker.js in Cloudflare."); return; }
+    st = { addr: addr, d: d };
+    $("wcOut").hidden = false;
+    $("wcUpdated").textContent = shortA(addr) + " \u00b7 " + new Date().toLocaleTimeString([], { hour12: false });
+    drawOverview(d); drawTimeline(); drawHeat(d.analytics); drawDist(d.analytics, d);
+    classify(addr, my);
+  }
+  async function myAddress() {
+    try { if (window.ethereum && window.ethereum.request) { var a = await window.ethereum.request({ method: "eth_accounts" }); if (a && a[0]) return a[0]; } } catch (e) {}
+    var old = document.getElementById("useMine"), inp = document.getElementById("walletInput");
+    if (old && inp) { var before = inp.value; inp.value = ""; old.click(); await sleep(80); var v = inp.value.trim(); if (!v) inp.value = before; if (/^0x[0-9a-fA-F]{40}$/.test(v)) return v; }
+    return null;
+  }
+
+  function buildRanges() {
+    var box = $("wcRg");
+    box.innerHTML = ["7D", "30D", "90D", "1Y", "ALL"].map(function (r) { return '<button type="button" class="d-btn sm' + (r === tlRange ? " on" : "") + '" data-r="' + r + '">' + r + "</button>"; }).join("");
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      tlRange = b.getAttribute("data-r");
+      Array.prototype.forEach.call(box.children, function (c) { c.classList.toggle("on", c === b); });
+      drawTimeline();
+    });
+  }
+
+  $("wcGo").addEventListener("click", function () { analyze($("wcInput").value); });
+  $("wcInput").addEventListener("keydown", function (e) { if (e.key === "Enter") analyze($("wcInput").value); });
+  $("wcMine").addEventListener("click", async function () {
+    var a = await myAddress();
+    if (!a) { setErr("Connect your wallet first with the Connect Wallet button, then try again."); return; }
+    $("wcInput").value = a; analyze(a);
+  });
+  $("wcBack").addEventListener("click", function () { location.hash = "map"; });
+  var rt = 0;
+  window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (st && !wc.hidden) { drawTimeline(); drawHeat(st.d.analytics); drawDist(st.d.analytics, st.d); } }, 150); });
+  buildRanges();
 })();
 </script>
 </body>
