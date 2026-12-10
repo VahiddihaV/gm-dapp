@@ -398,6 +398,7 @@ try {
         <div class="d-sec"><h2>Overview</h2><span class="d-src" id="wcSrc"></span></div>
         <div class="d-tiles" id="wcTiles"></div>
         <div class="d-err wc-warn" id="wcWarn" hidden></div>
+        <div class="d-note" id="wcNote"></div>
         <div class="d-sec"><h2>Activity timeline</h2><span class="d-src">UTC &middot; successful outgoing transactions</span></div>
         <div class="d-card">
           <div class="d-card-h"><span class="t">Transactions over time</span><span class="rg" id="wcRg"></span></div>
@@ -2090,33 +2091,69 @@ try {
     ].join("");
   }
 
-  /* ---------- overview + streaks ---------- */
-  function drawOverview(d) {
-    var a = d.analytics, now = Date.now(), first = d.firstAny || a.firstSent;
-    var ageDays = first ? Math.floor((now - first) / DAY) : null;
-    var bal = d.balWei ? Number(d.balWei) / 1e18 : null;
-    var usd = bal !== null && d.price ? bal * d.price : null;
-    var vol = d.vol ? Number(d.vol) / 1e18 : null;
+  /* ---------- overview: numbers come from the same pipeline as the Activity score card ---------- */
+  var OLD_IDS = ["sTx", "sTxHint", "sGas", "sGasUsd", "sBal", "sBalUsd", "sDays", "sContracts", "sVol", "sVolUsd", "sFirst", "sFirstAge", "scoreNote"];
+  var pipe = { round: 0, running: false };
+  function otxt(id) { var e = document.getElementById(id); return e ? e.textContent.trim() : ""; }
+  function ago(ms) { var n = Math.floor((Date.now() - ms) / DAY); return n <= 0 ? "today" : n === 1 ? "1 day ago" : n.toLocaleString("en-US") + " days ago"; }
+  function paintTiles() {
+    var a = st && st.d && st.d.analytics, last = a && a.lastSent ? a.lastSent : null;
+    var contracts = otxt("sContracts") || "-", cSub = "";
+    if (/\+$/.test(contracts)) cSub = pipe.running ? "counting more, round " + pipe.round : "there may be more";
+    var vol = otxt("sVolUsd");
     $("wcTiles").innerHTML = [
-      tile("Wallet age", ageDays === null ? "-" : ageDays.toLocaleString("en-US") + " days", first ? "since " + dstr(msDate(first)) : ""),
-      tile("Total transactions", compact(d.count), d.countSource === "nonce" ? "from the account nonce" : "listed outgoing"),
-      tile("Active days", compact(a.activeDays), "days with a transaction"),
-      tile("Unique contracts", compact(d.contracts), "known " + d.consKnown + " of " + d.consTotal + " destinations"),
-      tile("ETH balance", bal === null ? "-" : bal < 0.0001 ? "<0.0001" : bal.toFixed(4), usd === null ? "" : "~$" + usd.toFixed(2)),
-      tile("ETH sent", vol === null ? "-" : vol.toFixed(4), "total volume"),
-      tile("Last activity", a.lastSent ? dstr(msDate(a.lastSent)) : "-", "last sent transaction")
+      tile("Total transactions", otxt("sTx") || "-", otxt("sTxHint")),
+      tile("Gas fees paid", otxt("sGas") || "-", otxt("sGasUsd")),
+      tile("First transaction", otxt("sFirst") || "-", otxt("sFirstAge")),
+      tile("Total volume (ETH sent)", otxt("sVol") || "-", vol),
+      tile("Unique contracts", contracts, cSub),
+      tile("Active days", otxt("sDays") || "-", "days with a transaction"),
+      tile("ETH balance", otxt("sBal") || "-", otxt("sBalUsd")),
+      tile("Last activity", last ? dstr(msDate(last)) : (a ? "-" : "..."), last ? ago(last) : "")
     ].join("");
-    $("wcSrc").textContent = "source: Alchemy, Base RPC";
+    $("wcNote").textContent = otxt("scoreNote");
+  }
+  function drawStreaks(d) {
+    var a = d.analytics;
     var w = [];
     if (d.truncated) w.push("This wallet has more transactions than the data service reads at once, so the charts cover its oldest transactions only.");
     if (d.unlisted > 0) w.push(d.unlisted + " transactions are not in the list (for example failed transactions or smart account activity), so the charts are lower than the total.");
     var wb = $("wcWarn"); wb.hidden = !w.length; wb.textContent = w.join(" ");
+    $("wcSrc").textContent = "same numbers as the Activity score card";
     $("wcStreaks").innerHTML = [
       tile("Longest streak", a.longestStreak + " days", a.longestStreakEnd ? "ended " + dstr(a.longestStreakEnd) : ""),
       tile("Current streak", a.currentStreak + " days", "UTC days in a row"),
       tile("Most active day", a.mostActiveDay ? a.mostActiveDay.count + " tx" : "-", a.mostActiveDay ? dstr(a.mostActiveDay.date) : ""),
       tile("Avg per active day", a.avgPerActiveDay ? a.avgPerActiveDay.toFixed(2) : "-", "transactions")
     ].join("");
+  }
+  function pipeDone() {
+    var b = document.getElementById("scoreBtn"), g = otxt("sGas"), gh = otxt("sGasUsd");
+    return !!b && !b.disabled && g !== "" && g !== "..." && g.charAt(0) !== "~" && !/^Reading|^estimate/i.test(gh);
+  }
+  async function driveOld(addr, my) {
+    var inp = document.getElementById("walletInput"), btn = document.getElementById("scoreBtn");
+    if (!inp || !btn) { $("wcNote").textContent = "The Activity score card is not available on this page."; return; }
+    for (var w = 0; w < 100 && btn.disabled && my === run; w++) await sleep(600);
+    if (my !== run) return;
+    inp.value = addr;
+    pipe.round = 1; pipe.running = true;
+    btn.click();
+    var tick = setInterval(paintTiles, 600);
+    try {
+      for (;;) {
+        await sleep(1500);
+        var t0 = Date.now();
+        while (my === run && !pipeDone() && Date.now() - t0 < 480000) await sleep(600);
+        if (my !== run) return;
+        var left = document.getElementById("walletMsg") ? otxt("walletMsg") : "";
+        if (otxt("sTx") === "-" && left) { setErr(left); break; }
+        if (!/\+$/.test(otxt("sContracts")) || pipe.round >= 8) break;
+        pipe.round++;
+        btn.click();
+      }
+    } finally { pipe.running = false; clearInterval(tick); paintTiles(); }
+    if (my === run) classify(addr, my);
   }
 
   /* ---------- contract diversity ---------- */
@@ -2154,22 +2191,30 @@ try {
 
   /* ---------- flow ---------- */
   function setErr(msg) { var e = $("wcErr"); e.hidden = !msg; e.textContent = msg || ""; }
+  function resetSections() {
+    ["wcTl", "wcHeat", "wcHr", "wcWd", "wcMo"].forEach(function (id) { $(id).innerHTML = '<div class="d-empty">Loading...</div>'; });
+    ["wcStreaks", "wcPeaks"].forEach(function (id) { $(id).innerHTML = ""; });
+    $("wcDiv").innerHTML = '<div class="d-empty">Waiting for the wallet data...</div>';
+    $("wcWarn").hidden = true; $("wcNote").textContent = "";
+    $("wcTiles").innerHTML = ["Total transactions", "Gas fees paid", "First transaction", "Total volume", "Unique contracts", "Active days", "ETH balance", "Last activity"].map(function (l) { return tile(l, "...", ""); }).join("");
+  }
   async function analyze(raw) {
     var addr = String(raw || "").trim().toLowerCase();
     if (!/^0x[0-9a-f]{40}$/.test(addr)) { setErr("Enter a valid 0x wallet address."); return; }
     var my = ++run;
-    setErr(""); $("wcOut").hidden = true; $("wcLoad").hidden = false; $("wcGo").disabled = true;
+    setErr(""); st = null; $("wcLoad").hidden = true; $("wcOut").hidden = false; resetSections();
+    $("wcUpdated").textContent = shortA(addr);
+    $("wcGo").disabled = true;
+    driveOld(addr, my);
     var d;
     try { d = await getJson(API + "/score?address=" + addr + "&light=1", 90000); }
-    catch (e) { if (my !== run) return; $("wcLoad").hidden = true; $("wcGo").disabled = false; setErr("Could not read this wallet: " + (e.name === "AbortError" ? "the request took too long" : (e.message || e)) + ". Try again in a moment."); return; }
+    catch (e) { if (my !== run) return; $("wcGo").disabled = false; setErr("Could not read the charts for this wallet: " + (e.name === "AbortError" ? "the request took too long" : (e.message || e)) + ". Try again in a moment."); return; }
     if (my !== run) return;
-    $("wcGo").disabled = false; $("wcLoad").hidden = true;
+    $("wcGo").disabled = false;
     if (!d.analytics) { setErr("The data service is an older version. Deploy the latest worker.js in Cloudflare."); return; }
     st = { addr: addr, d: d };
-    $("wcOut").hidden = false;
     $("wcUpdated").textContent = shortA(addr) + " \u00b7 " + new Date().toLocaleTimeString([], { hour12: false });
-    drawOverview(d); drawTimeline(); drawHeat(d.analytics); drawDist(d.analytics, d);
-    classify(addr, my);
+    drawStreaks(d); drawTimeline(); drawHeat(d.analytics); drawDist(d.analytics, d); paintTiles();
   }
   async function myAddress() {
     try { if (window.ethereum && window.ethereum.request) { var a = await window.ethereum.request({ method: "eth_accounts" }); if (a && a[0]) return a[0]; } } catch (e) {}
