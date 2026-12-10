@@ -1823,8 +1823,52 @@ try {
     if (m < 60) return m + "m ago"; if (m < 1440) return Math.floor(m / 60) + "h ago";
     return Math.floor(m / 1440) + "d ago";
   }
-  function tokTable(el, rows, kind) {
-    if (!rows) { el.innerHTML = '<div class="d-empty">Data source is unavailable right now.</div>'; return; }
+  var GT_SKIP = { WETH: 1, ETH: 1, USDC: 1, USDT: 1, DAI: 1, USDBC: 1, CBBTC: 1, CBETH: 1 };
+  var tokDirect = null, tokDirectAt = 0, tokBusy = false;
+  function gtPools(j) {
+    var data = j && Array.isArray(j.data) ? j.data : [], inc = {}, out = [];
+    (j && Array.isArray(j.included) ? j.included : []).forEach(function (x) { if (x && x.id) inc[x.id] = x; });
+    data.forEach(function (p) {
+      var a = (p && p.attributes) || {}, rel = (p && p.relationships) || {};
+      var bt = rel.base_token && rel.base_token.data && rel.base_token.data.id;
+      var tok = (bt && inc[bt] && inc[bt].attributes) || {};
+      var dx = rel.dex && rel.dex.data && rel.dex.data.id;
+      var dex = (dx && inc[dx] && inc[dx].attributes && inc[dx].attributes.name) || null;
+      var pair = String(a.name || ""), sym = String(tok.symbol || pair.split(" / ")[0] || "?").slice(0, 20);
+      function nv(v) { var n = Number(v); return v === null || v === undefined || v === "" || !isFinite(n) ? null : n; }
+      if (!a.address) return;
+      out.push({ pool: String(a.address), symbol: sym, name: String(tok.name || sym).slice(0, 40), price: nv(a.base_token_price_usd), ch24: nv(a.price_change_percentage && a.price_change_percentage.h24), vol24: nv(a.volume_usd && a.volume_usd.h24), liq: nv(a.reserve_in_usd), fdv: nv(a.fdv_usd), created: a.pool_created_at ? String(a.pool_created_at) : null, dex: dex });
+    });
+    return out;
+  }
+  function directTokens() {
+    if (tokBusy || Date.now() - tokDirectAt < 90000) return;
+    tokBusy = true; tokDirectAt = Date.now();
+    var opt = { headers: { accept: "application/json;version=20230302" } }, q = "?include=base_token,dex", base = "https://api.geckoterminal.com/api/v2/networks/base/";
+    function get(path) { return fetch(base + path + q, opt).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); }); }
+    Promise.allSettled([get("trending_pools"), get("new_pools")]).then(function (rs) {
+      var out = { at: Date.now(), trending: null, fresh: null, err: [] };
+      if (rs[0].status === "fulfilled") { var seen = {}; out.trending = gtPools(rs[0].value).filter(function (p) { if (GT_SKIP[p.symbol.toUpperCase()] || seen[p.symbol]) return false; seen[p.symbol] = 1; return true; }).slice(0, 8); } else out.err.push("trending " + (rs[0].reason && rs[0].reason.message || "failed"));
+      if (rs[1].status === "fulfilled") out.fresh = gtPools(rs[1].value).slice(0, 8); else out.err.push("new " + (rs[1].reason && rs[1].reason.message || "failed"));
+      tokDirect = out; tokBusy = false;
+      if (data) renderTokens();
+    });
+  }
+  function renderTokens() {
+    var tk = data.tokens || {}, tr = tk.trending, fr = tk.fresh, at = tk.at, direct = false;
+    if (tokDirect && (!tr || !fr)) {
+      if (!tr && tokDirect.trending) { tr = tokDirect.trending; direct = true; }
+      if (!fr && tokDirect.fresh) { fr = tokDirect.fresh; direct = true; }
+      if (direct) at = tokDirect.at;
+    }
+    var why = tokDirect && tokDirect.err.length && (!tr || !fr) ? " (" + tokDirect.err.join("; ") + ")" : "";
+    tokTable($("dTrending"), tr, "trend", why);
+    tokTable($("dFresh"), fr, "new", why);
+    $("dSrcTok").textContent = "source: GeckoTerminal" + (direct ? " (loaded in your browser)" : "") + (at ? ", updated " + tstr(at) : "");
+    if (!tr || !fr) directTokens();
+  }
+  function tokTable(el, rows, kind, why) {
+    if (!rows) { el.innerHTML = '<div class="d-empty">Data source is unavailable right now.' + esc(why || "") + "</div>"; return; }
     if (!rows.length) { el.innerHTML = '<div class="d-empty">Nothing to show right now.</div>'; return; }
     var head = kind === "new" ? ["Token", "Age", "Liquidity", "24h vol", "FDV"] : ["Token", "Price", "24h", "24h vol", "Liquidity"];
     var h = '<table class="d-table"><tr>' + head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr>";
@@ -1938,10 +1982,7 @@ try {
     ].join("");
     table($("dUp"), tr.dexUp, "DEX");
     table($("dDown"), tr.dexDown, "DEX");
-    var tk = data.tokens || {};
-    tokTable($("dTrending"), tk.trending, "trend");
-    tokTable($("dFresh"), tk.fresh, "new");
-    $("dSrcTok").textContent = "source: GeckoTerminal" + (tk.at ? ", updated " + tstr(tk.at) : "");
+    renderTokens();
     drawCharts();
     $("dUpdated").textContent = "Updated " + tstr(data.at);
     var errs = data.errors || {}, keys = Object.keys(errs);
