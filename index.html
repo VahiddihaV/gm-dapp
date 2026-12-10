@@ -201,6 +201,9 @@ try {
   .d-err { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--d-down); color: var(--d-down); font-size: 13px; }
   @media (max-width: 520px) { .d-tiles { grid-template-columns: repeat(2, 1fr); } .d-tile .v { font-size: 19px; } }
 
+  .d-scroll { overflow-x: auto; }
+  .d-table .d-sub { display: block; font-size: 11px; color: var(--d-mut); }
+
   /* ===== Wallet Checker view ===== */
   .wc { --h0: rgba(16,24,40,0.07); --h1: #cfe0ff; --h2: #9dbcff; --h3: #5f8dff; --h4: #2f63f5; --h5: #1034b5; }
   html[data-theme="dark"] .wc { --h0: rgba(255,255,255,0.07); --h1: #1f3a78; --h2: #2c5bc4; --h3: #4a7cf0; --h4: #7aa2ff; --h5: #c4d8ff; }
@@ -366,6 +369,12 @@ try {
         <div class="d-card"><div class="d-card-h"><span class="t">Daily transactions</span><span class="rg" data-chart="tx"></span></div><div class="d-val" id="dVal_tx"></div><div class="d-chart" id="dCh_tx"></div></div>
         <div class="d-card"><div class="d-card-h"><span class="t">Daily active addresses</span><span class="rg" data-chart="daa"></span></div><div class="d-val" id="dVal_daa"></div><div class="d-chart" id="dCh_daa"></div></div>
       </div>
+      <div class="d-sec"><h2>Network trends</h2><span class="d-src">calculated from the data on this page</span></div>
+      <div class="d-tiles" id="dTrend"></div>
+      <div class="d-charts" style="margin-top:10px">
+        <div class="d-card"><div class="d-card-h"><span class="t">Fastest-growing DEXs (24h volume)</span></div><div class="d-scroll" id="dUp"></div></div>
+        <div class="d-card"><div class="d-card-h"><span class="t">Biggest DEX volume drops (24h)</span></div><div class="d-scroll" id="dDown"></div></div>
+      </div>
       <div class="d-sec"><h2>DeFi overview</h2><span class="d-src" id="dSrcDefi">source: DefiLlama</span></div>
       <div class="d-tiles" id="dDefi"></div>
       <div class="d-charts" style="margin-top:10px">
@@ -377,7 +386,13 @@ try {
         <div class="d-card"><div class="d-card-h"><span class="t">Top DEXs by 24h volume</span></div><div id="dTopDex"></div></div>
         <div class="d-card"><div class="d-card-h"><span class="t">Top protocols by 24h fees</span></div><div id="dTopFees"></div></div>
       </div>
-      <div class="d-note">Transactions, addresses and blocks come from the Blockscout explorer and refresh every 30 seconds. Daily charts are daily totals from growthepie and update once a day. TVL, DEX volume, fees and stablecoin supply come from DefiLlama. Average TPS is the transaction count of the last full day divided by 86,400 seconds. Percentage changes compare with the previous day.</div>
+      <div class="d-sec"><h2>Tokens</h2><span class="d-src" id="dSrcTok">source: GeckoTerminal</span></div>
+      <div class="d-charts">
+        <div class="d-card"><div class="d-card-h"><span class="t">Trending tokens</span></div><div class="d-scroll" id="dTrending"></div></div>
+        <div class="d-card"><div class="d-card-h"><span class="t">New tokens (new pools)</span></div><div class="d-scroll" id="dFresh"></div></div>
+      </div>
+      <div class="d-note">Trending is GeckoTerminal's own ranking of Base pools (it mixes trading activity and attention); major tokens such as WETH and USDC are hidden. New pools are not vetted and many of them are scams or honeypots, so check any token yourself before buying.</div>
+      <div class="d-note">Transactions, addresses and blocks come from the Blockscout explorer and refresh every 30 seconds. Avg tx fee is an estimate: gas price times the average gas used per transaction today, without the L1 data fee that Base also charges. Growth percentages compare the last N days with the N days before. Daily charts are daily totals from growthepie and update once a day. TVL, DEX volume, fees and stablecoin supply come from DefiLlama. Average TPS is the transaction count of the last full day divided by 86,400 seconds. Percentage changes compare with the previous day.</div>
       <div class="d-err" id="dErr" hidden></div>
     </section>
     <div class="pz-toast" id="pzToast" role="status"></div>
@@ -1791,8 +1806,35 @@ try {
   function dstr(t) { return new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
   function tstr(ms) { return new Date(ms).toLocaleTimeString([], { hour12: false }); }
 
-  function tile(label, value, sub, subCls) {
-    return '<div class="d-tile"><div class="l">' + esc(label) + '</div><div class="v">' + esc(value) + '</div><div class="s ' + (subCls || "") + '">' + esc(sub || "") + "</div></div>";
+  function tile(label, value, sub, subCls, valCls) {
+    return '<div class="d-tile"><div class="l">' + esc(label) + '</div><div class="v ' + (valCls || "") + '">' + esc(value) + '</div><div class="s ' + (subCls || "") + '">' + esc(sub || "") + "</div></div>";
+  }
+  function fmtFee(v) { return "$" + (v < 0.01 ? v.toFixed(4) : v.toFixed(3)); }
+  function fmtPrice(p) {
+    if (p === null || p === undefined) return "-";
+    if (p >= 1) return "$" + p.toFixed(2);
+    if (p >= 0.01) return "$" + p.toFixed(4);
+    if (p >= 0.0001) return "$" + p.toPrecision(3);
+    return "$" + p.toExponential(2);
+  }
+  function age(iso) {
+    var t = Date.parse(iso); if (!isFinite(t)) return "-";
+    var m = Math.max(0, Math.floor((Date.now() - t) / 60000));
+    if (m < 60) return m + "m ago"; if (m < 1440) return Math.floor(m / 60) + "h ago";
+    return Math.floor(m / 1440) + "d ago";
+  }
+  function tokTable(el, rows, kind) {
+    if (!rows) { el.innerHTML = '<div class="d-empty">Data source is unavailable right now.</div>'; return; }
+    if (!rows.length) { el.innerHTML = '<div class="d-empty">Nothing to show right now.</div>'; return; }
+    var head = kind === "new" ? ["Token", "Age", "Liquidity", "24h vol", "FDV"] : ["Token", "Price", "24h", "24h vol", "Liquidity"];
+    var h = '<table class="d-table"><tr>' + head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr>";
+    rows.forEach(function (r) {
+      var nm = '<a class="wc-addr" target="_blank" rel="noopener" href="https://www.geckoterminal.com/base/pools/' + encodeURIComponent(r.pool) + '">' + esc(r.symbol) + '</a><span class="d-sub">' + esc(r.name) + (r.dex ? " \u00b7 " + esc(r.dex) : "") + "</span>";
+      h += "<tr><td>" + nm + "</td>" + (kind === "new"
+        ? "<td>" + esc(r.created ? age(r.created) : "-") + "</td><td>" + usd(r.liq) + "</td><td>" + usd(r.vol24) + "</td><td>" + usd(r.fdv) + "</td>"
+        : "<td>" + fmtPrice(r.price) + '</td><td class="' + cls(r.ch24) + '">' + (pct(r.ch24) || "-") + "</td><td>" + usd(r.vol24) + "</td><td>" + usd(r.liq) + "</td>") + "</tr>";
+    });
+    el.innerHTML = h + "</table>";
   }
 
   function chart(hostId, valId, pts, color, fmt, zero) {
@@ -1846,7 +1888,8 @@ try {
   }
 
   function table(el, rows, label) {
-    if (!rows || !rows.length) { el.innerHTML = '<div class="d-empty">Data source is unavailable right now.</div>'; return; }
+    if (!rows) { el.innerHTML = '<div class="d-empty">Data source is unavailable right now.</div>'; return; }
+    if (!rows.length) { el.innerHTML = '<div class="d-empty">Nothing to show right now.</div>'; return; }
     var h = '<table class="d-table"><tr><th>' + esc(label) + "</th><th>24h</th><th>Change</th></tr>";
     rows.forEach(function (r, i) { h += "<tr><td>" + (i + 1) + ". " + esc(r.name) + "</td><td>" + usd(r.v24) + '</td><td class="' + cls(r.ch1d) + '">' + (pct(r.ch1d) || "-") + "</td></tr>"; });
     el.innerHTML = h + "</table>";
@@ -1854,13 +1897,16 @@ try {
 
   function render() {
     var n = data.network, d = data.defi || {}, a = data.activity || {};
+    var act = n && n.activeAddr;
     $("dNet").innerHTML = n ? [
       tile("Total transactions", compact(n.totalTx)),
       tile("Transactions today", compact(n.txToday)),
       tile("Total addresses", compact(n.totalAddresses)),
+      tile("Active addresses", act ? compact(act.value) : "-", act ? "last full day, " + dstr(act.date) : ""),
       tile("Total blocks", compact(n.totalBlocks)),
       tile("Avg block time", n.avgBlockTimeSec === null ? "-" : n.avgBlockTimeSec.toFixed(1) + " s"),
       tile("Avg gas price", n.gasGwei === null ? "-" : n.gasGwei.toFixed(4) + " gwei"),
+      tile("Avg tx fee (est.)", n.avgFeeUsd === null || n.avgFeeUsd === undefined ? "-" : fmtFee(n.avgFeeUsd), "execution fee, no L1 data fee"),
       tile("Network utilization", n.utilization === null ? "-" : n.utilization.toFixed(1) + "%"),
       tile("Avg TPS (last full day)", n.tpsAvg === null || n.tpsAvg === undefined ? "-" : n.tpsAvg.toFixed(1))
     ].join("") : '<div class="d-card d-empty" style="grid-column:1/-1">Network data is unavailable right now.</div>';
@@ -1878,6 +1924,24 @@ try {
     $("dSrcDefi").textContent = "source: DefiLlama" + (d.at ? ", updated " + tstr(d.at) : "");
     table($("dTopDex"), dex && dex.top, "DEX");
     table($("dTopFees"), fees && fees.top, "Protocol");
+    var tr = data.trends || {};
+    function gt(label, v, sub) { return tile(label, v === null || v === undefined ? "-" : pct(v), sub, "", cls(v)); }
+    $("dTrend").innerHTML = [
+      gt("Transactions, 7 days", tr.txGrowth7, "vs the previous 7 days"),
+      gt("Transactions, 30 days", tr.txGrowth30, "vs the previous 30 days"),
+      gt("Active addresses, 7 days", tr.daaGrowth7, "vs the previous 7 days"),
+      gt("Active addresses, 30 days", tr.daaGrowth30, "vs the previous 30 days"),
+      gt("DEX volume, 24h", tr.dexChange1, "vs the day before"),
+      gt("DEX volume, 7 days", tr.dexChange7, "vs the previous 7 days"),
+      gt("TVL, 7 days", tr.tvlChange7, "vs 7 days ago"),
+      gt("Stablecoin supply, 7 days", tr.stableChange7, "vs 7 days ago")
+    ].join("");
+    table($("dUp"), tr.dexUp, "DEX");
+    table($("dDown"), tr.dexDown, "DEX");
+    var tk = data.tokens || {};
+    tokTable($("dTrending"), tk.trending, "trend");
+    tokTable($("dFresh"), tk.fresh, "new");
+    $("dSrcTok").textContent = "source: GeckoTerminal" + (tk.at ? ", updated " + tstr(tk.at) : "");
     drawCharts();
     $("dUpdated").textContent = "Updated " + tstr(data.at);
     var errs = data.errors || {}, keys = Object.keys(errs);
