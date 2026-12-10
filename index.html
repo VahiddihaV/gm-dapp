@@ -1900,13 +1900,13 @@ try {
     var act = n && n.activeAddr;
     $("dNet").innerHTML = n ? [
       tile("Total transactions", compact(n.totalTx)),
-      tile("Transactions today", compact(n.txToday)),
+      tile(n.tx24h ? "Transactions, last 24h" : "Transactions today", compact(n.tx24h || n.txToday)),
       tile("Total addresses", compact(n.totalAddresses)),
       tile("Active addresses", act ? compact(act.value) : "-", act ? "last full day, " + dstr(act.date) : ""),
       tile("Total blocks", compact(n.totalBlocks)),
       tile("Avg block time", n.avgBlockTimeSec === null ? "-" : n.avgBlockTimeSec.toFixed(1) + " s"),
       tile("Avg gas price", n.gasGwei === null ? "-" : n.gasGwei.toFixed(4) + " gwei"),
-      tile("Avg tx fee (est.)", n.avgFeeUsd === null || n.avgFeeUsd === undefined ? "-" : fmtFee(n.avgFeeUsd), "execution fee, no L1 data fee"),
+      tile(n.avgFeeSource === "24h" ? "Avg tx fee, last 24h" : "Avg tx fee (est.)", n.avgFeeUsd === null || n.avgFeeUsd === undefined ? "-" : fmtFee(n.avgFeeUsd), n.avgFeeSource === "24h" ? "as reported by Blockscout" : n.avgFeeUsd == null ? "not reported right now" : "execution fee, no L1 data fee"),
       tile("Network utilization", n.utilization === null ? "-" : n.utilization.toFixed(1) + "%"),
       tile("Avg TPS (last full day)", n.tpsAvg === null || n.tpsAvg === undefined ? "-" : n.tpsAvg.toFixed(1))
     ].join("") : '<div class="d-card d-empty" style="grid-column:1/-1">Network data is unavailable right now.</div>';
@@ -1946,7 +1946,7 @@ try {
     $("dUpdated").textContent = "Updated " + tstr(data.at);
     var errs = data.errors || {}, keys = Object.keys(errs);
     var eb = $("dErr");
-    if (keys.length) { eb.hidden = false; eb.textContent = "Some data sources did not respond: " + keys.join(", ") + ". They will be retried automatically."; } else eb.hidden = true;
+    if (keys.length) { eb.hidden = false; eb.textContent = "Some data sources did not respond: " + keys.map(function (k) { return k + " (" + String(errs[k]).slice(0, 70) + ")"; }).join("; ") + ". They are retried automatically."; } else eb.hidden = true;
   }
 
   function load() {
