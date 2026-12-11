@@ -442,6 +442,16 @@ try {
         <div class="d-note">Only successful transactions sent by this wallet are counted, so failed transactions, incoming transfers, internal contract calls and smart account (UserOps) activity are not included. Times are in UTC and show when transactions happened, not when the owner was online. Contract categories come from simple keyword rules on the public contract name, token type and tags; they can be wrong or incomplete, and gaming contracts are not detected.</div>
       </div>
     </section>
+    <section class="dash" id="na" hidden>
+      <div class="d-top">
+        <button type="button" class="d-btn" id="naBack">&larr; Back to map</button>
+        <h1>Network Analytics &middot; Base</h1>
+        <span class="d-src" id="naUpdated">Loading...</span>
+      </div>
+      <div class="d-top" id="naTabs" style="justify-content:flex-start;gap:6px"></div>
+      <div id="naBody"></div>
+      <div class="d-err" id="naErr" hidden></div>
+    </section>
   </main>
 
 <div class="wrap">
@@ -2034,9 +2044,10 @@ try {
   }
 
   var wcEl = document.getElementById("wc");
-  var HASHES = { 0: "dashboard", 1: "wallet" };
+  var HASHES = { 0: "dashboard", 1: "wallet", 2: "network" };
   function mark(i) { Array.prototype.forEach.call(items, function (li, k) { li.classList.toggle("cur", k === i); }); }
-  function hideViews() { dash.hidden = true; if (wcEl) wcEl.hidden = true; shown = false; clearInterval(timer); }
+  var naEl = document.getElementById("na");
+  function hideViews() { dash.hidden = true; if (wcEl) wcEl.hidden = true; if (naEl) naEl.hidden = true; shown = false; clearInterval(timer); }
   function enter(i) { pz.hidden = true; if (cap) cap.hidden = true; if (stage) stage.classList.add("in-view"); mark(i); window.scrollTo(0, 0); }
   function showDash() {
     hideViews(); enter(0);
@@ -2045,6 +2056,7 @@ try {
     timer = setInterval(function () { if (!document.hidden && shown) load(); }, POLL);
   }
   function showWallet() { hideViews(); enter(1); wcEl.hidden = false; }
+  function showNet() { hideViews(); enter(2); naEl.hidden = false; document.dispatchEvent(new CustomEvent("na:show")); }
   function showMap() {
     hideViews(); pz.hidden = false; if (cap) cap.hidden = false;
     if (stage) stage.classList.remove("in-view");
@@ -2057,10 +2069,11 @@ try {
   function route() {
     if (location.hash === "#dashboard") showDash();
     else if (location.hash === "#wallet" && wcEl) showWallet();
+    else if (location.hash === "#network" && naEl) showNet();
     else showMap();
   }
   function openSection(i) {
-    if (HASHES[i] !== undefined && (i !== 1 || wcEl)) { if (location.hash !== "#" + HASHES[i]) location.hash = HASHES[i]; else route(); }
+    if (HASHES[i] !== undefined && (i !== 1 || wcEl) && (i !== 2 || naEl)) { if (location.hash !== "#" + HASHES[i]) location.hash = HASHES[i]; else route(); }
     else say(NAMES[i] + " is coming soon");
   }
 
@@ -2339,6 +2352,141 @@ try {
   var rt = 0;
   window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (st && !wc.hidden) { drawTimeline(); drawDist(st.d.analytics, st.d); } }, 150); });
   buildRanges();
+})();
+</script>
+<script>
+(function () {
+  var API = "https://gm-gas.vahid-0b6.workers.dev/network";
+  var na = document.getElementById("na");
+  if (!na) return;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function compact(n) {
+    if (n === null || n === undefined || !isFinite(n)) return "-";
+    var a = Math.abs(n);
+    if (a >= 1e9) return (n / 1e9).toFixed(2) + "B";
+    if (a >= 1e6) return (n / 1e6).toFixed(2) + "M";
+    if (a >= 1e4) return (n / 1e3).toFixed(1) + "K";
+    return Math.round(n).toLocaleString("en-US");
+  }
+  function usd(n) { if (n === null || n === undefined || !isFinite(n)) return "-"; return n !== 0 && Math.abs(n) < 1 ? "$" + n.toFixed(n < 0.01 ? 4 : 3) : "$" + compact(n); }
+  function pct(n) { return n === null || n === undefined || !isFinite(n) ? "-" : (n >= 0 ? "+" : "") + n.toFixed(2) + "%"; }
+  function gwei(n) { if (n === null || n === undefined || !isFinite(n)) return "-"; return n >= 1 ? n.toFixed(2) + " gwei" : n >= 0.01 ? n.toFixed(3) + " gwei" : n.toFixed(4) + " gwei"; }
+  function dstr(t) { return new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
+  function tstr(ms) { return new Date(ms).toLocaleTimeString([], { hour12: false }); }
+  function tile(l, v, s, c) { return '<div class="d-tile"><div class="l">' + esc(l) + '</div><div class="v ' + (c || "") + '">' + esc(v) + '</div><div class="s">' + esc(s || "") + "</div></div>"; }
+  function growth(s, d) {
+    if (!s || s.length < 2 * d) return null;
+    var sum = function (a) { return a.reduce(function (x, p) { return x + p[1]; }, 0); };
+    var cur = sum(s.slice(-d)), prev = sum(s.slice(-2 * d, -d));
+    return prev > 0 ? (cur / prev - 1) * 100 : null;
+  }
+  function last(s) { return s && s.length ? s[s.length - 1][1] : null; }
+
+  var TABS = [["act", "Activity"], ["blk", "Blocks"], ["gas", "Gas"], ["adr", "Addresses"], ["perf", "Performance"], ["rev", "Revenue and fees"], ["sw", "Smart wallets"]];
+  var tab = "act", rng = 30, data = null, busy = false, timer = 0, uid = 0;
+
+  function chart(title, series, color, fmt, zero) {
+    var h = '<div class="d-card"><div class="d-card-h"><span class="t">' + esc(title) + "</span></div>";
+    var pts = series ? series.slice(-rng) : null;
+    if (!pts || pts.length < 2) return h + '<div class="d-empty">Data source is unavailable right now.</div></div>';
+    var W = 600, H = 180, pl = 50, pr = 8, pt = 10, pb = 22, n = pts.length, min = Infinity, max = -Infinity, i;
+    for (i = 0; i < n; i++) { if (pts[i][1] < min) min = pts[i][1]; if (pts[i][1] > max) max = pts[i][1]; }
+    var span = max - min || Math.abs(max) * 0.1 || 1, lo = zero ? 0 : min - span * 0.12, hi = max + span * 0.1;
+    var X = function (k) { return pl + (k / (n - 1)) * (W - pl - pr); }, Y = function (v) { return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); };
+    var line = "", g = "", k;
+    for (k = 0; k < n; k++) line += (k ? "L" : "M") + X(k).toFixed(1) + "," + Y(pts[k][1]).toFixed(1);
+    for (k = 0; k < 4; k++) { var gv = lo + ((hi - lo) * k) / 3, gy = Y(gv); g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="var(--d-grid)"/><text x="' + (pl - 5) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end">' + esc(fmt(gv)) + "</text>"; }
+    var id = "nag" + (uid++);
+    var area = line + "L" + X(n - 1).toFixed(1) + "," + (H - pb) + "L" + X(0).toFixed(1) + "," + (H - pb) + "Z";
+    h += '<div class="d-val"><b>' + esc(fmt(pts[n - 1][1])) + "</b> &middot; " + dstr(pts[n - 1][0]) + '</div><div class="d-chart"><svg viewBox="0 0 ' + W + " " + H + '"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity="0.28"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient></defs>' + g + '<path d="' + area + '" fill="url(#' + id + ')"/><path d="' + line + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round"/><text x="' + pl + '" y="' + (H - 6) + '">' + dstr(pts[0][0]) + '</text><text x="' + (W - pr) + '" y="' + (H - 6) + '" text-anchor="end">' + dstr(pts[n - 1][0]) + "</text></svg></div></div>";
+    return h;
+  }
+  function note(t) { return '<div class="d-note">' + t + "</div>"; }
+  function sec(t, src) { return '<div class="d-sec"><h2>' + esc(t) + '</h2><span class="d-src">' + esc(src || "") + "</span></div>"; }
+  function cols(a) { return '<div class="d-charts">' + a.join("") + "</div>"; }
+  function tiles(a) { return '<div class="d-tiles">' + a.join("") + "</div>"; }
+
+  function view() {
+    var d = data, S = d.series || {}, b = d.blocks, h = "", up = function (v) { return v === null ? "" : v >= 0 ? "up" : "down"; };
+    if (tab === "act") {
+      var g7 = growth(S.tx, 7), g30 = growth(S.tx, 30);
+      h += sec("Network activity", "source: growthepie, daily, last full day") + tiles([
+        tile("Transactions, last full day", compact(last(S.tx))), tile("Growth, 7 days", pct(g7), "vs previous 7 days", up(g7)), tile("Growth, 30 days", pct(g30), "vs previous 30 days", up(g30)),
+        tile("Active addresses, last full day", compact(last(S.daa)))
+      ]) + cols([chart("Daily transactions", S.tx, "var(--d-a)", compact, true), chart("Daily active addresses", S.daa, "var(--d-b)", compact, true)]);
+      h += note("Failed and successful transactions are not split here because no free source gives that daily split for Base.");
+    } else if (tab === "blk") {
+      h += sec("Latest blocks", "source: Blockscout, last " + (b ? b.sample : 0) + " blocks");
+      if (!b) h += '<div class="d-card d-empty">Block data is unavailable right now.</div>';
+      else {
+        h += tiles([tile("Latest block", b.latest.toLocaleString("en-US")), tile("Avg block time", b.blockTime ? b.blockTime.toFixed(2) + " s" : "-"), tile("Avg transactions per block", compact(b.avgTx)),
+          tile("Avg gas used per block", compact(b.avgGas), b.avgFill !== null ? b.avgFill.toFixed(1) + "% of the limit" : ""), tile("Avg block size", b.avgSize ? compact(b.avgSize) + " bytes" : "-")]);
+        h += '<div class="d-card" style="margin-top:10px"><div class="d-scroll"><table class="d-table"><tr><th>Block</th><th>Age</th><th>Tx</th><th>Gas used</th><th>Base fee</th></tr>' +
+          b.rows.map(function (r) { return "<tr><td>" + r.h.toLocaleString("en-US") + "</td><td>" + Math.max(0, Math.round((Date.now() - r.ts) / 1000)) + "s</td><td>" + (r.tx === null ? "-" : r.tx) + "</td><td>" + compact(r.gas) + "</td><td>" + gwei(r.fee) + "</td></tr>"; }).join("") + "</table></div></div>";
+      }
+    } else if (tab === "gas") {
+      var gs = d.gas;
+      h += sec("Gas", "sources: Blockscout, growthepie") + tiles([tile("Gas price, average", gs ? gwei(gs.avg) : "-", "Blockscout estimate"), tile("Gas price, fast", gs ? gwei(gs.fast) : "-"), tile("Gas price, slow", gs ? gwei(gs.slow) : "-"),
+        tile("Avg base fee, last blocks", b ? gwei(b.avgBaseFee) : "-"), tile("Avg tx cost, last full day", usd(last(S.txcost)))]) +
+        cols([chart("Average transaction cost (USD)", S.txcost, "var(--d-c)", usd, false)]);
+      h += note("Median fee, gas price history and gas cost distribution are not included yet. They need a source that gives per-transaction fees.");
+    } else if (tab === "adr") {
+      var a7 = growth(S.daa, 7), a30 = growth(S.daa, 30);
+      h += sec("Addresses", "source: growthepie, daily") + tiles([tile("Active addresses, last full day", compact(last(S.daa))), tile("Growth, 7 days", pct(a7), "vs previous 7 days", up(a7)), tile("Growth, 30 days", pct(a30), "vs previous 30 days", up(a30))]) +
+        cols([chart("Daily active addresses", S.daa, "var(--d-b)", compact, true)]);
+      h += note("New, returning and total address counts are not shown, because I have no free source I trust for them.");
+    } else if (tab === "perf") {
+      h += sec("Performance", "sources: growthepie, Blockscout") + tiles([tile("TPS, last full day", last(S.tps) === null ? "-" : last(S.tps).toFixed(1), "daily average"), tile("Avg block time", b && b.blockTime ? b.blockTime.toFixed(2) + " s" : "-"),
+        tile("Network utilization", d.utilization === null ? "-" : d.utilization.toFixed(1) + "%", "Blockscout"), tile("Block fill, last blocks", b && b.avgFill !== null ? b.avgFill.toFixed(1) + "%" : "-", "gas used vs limit")]) +
+        cols([chart("Transactions per second (daily average)", S.tps, "var(--d-a)", function (v) { return v.toFixed(1); }, true)]);
+      h += note("Failed transaction rate and confirmation status are not included yet.");
+    } else if (tab === "rev") {
+      h += sec("Revenue and fees", "source: growthepie, USD per day") + tiles([tile("Fees paid, last full day", usd(last(S.fees))), tile("Profit, last full day", usd(last(S.profit)), "as defined by growthepie")]) +
+        cols([chart("Fees paid by users (USD)", S.fees, "var(--d-a)", usd, true), chart("Profit (USD)", S.profit, "var(--d-b)", usd, false)]);
+      h += note("Fees paid by users, sequencer revenue and protocol revenue are different things. These charts show what growthepie reports; check their definitions before quoting a number.");
+    } else {
+      h += sec("Smart wallets", "source: Blockscout") + tiles([tile("EntryPoint v0.7 transactions", d.ep07 === null ? "-" : compact(d.ep07), "all time, ERC-4337"), tile("EntryPoint v0.6 transactions", d.ep06 === null ? "-" : compact(d.ep06), "all time, ERC-4337")]);
+      h += note("These are all-time transaction counts of the two ERC-4337 EntryPoint contracts, a rough sign of smart account use. UserOperations, paymaster and sponsored transaction numbers need an indexer and are not included.");
+    }
+    return h;
+  }
+
+  function render() {
+    if (!data) return;
+    $("naBody").innerHTML = view();
+    $("naUpdated").textContent = "Updated " + tstr(data.at) + (data.stale ? " (older data)" : "");
+    var ks = Object.keys(data.errors || {}), eb = $("naErr");
+    eb.hidden = !ks.length;
+    if (ks.length) eb.textContent = "Some data sources did not respond: " + ks.map(function (k) { return k + " (" + String(data.errors[k]).slice(0, 60) + ")"; }).join("; ") + ". They are retried automatically.";
+  }
+  function tabs() {
+    var h = TABS.map(function (t) { return '<button type="button" class="d-btn' + (t[0] === tab ? " on" : "") + '" data-t="' + t[0] + '">' + t[1] + "</button>"; }).join("");
+    h += '<span style="flex:1"></span>' + [7, 30, 90].map(function (d) { return '<button type="button" class="d-btn sm' + (rng === d ? " on" : "") + '" data-r="' + d + '">' + d + "D</button>"; }).join("");
+    $("naTabs").innerHTML = h;
+  }
+  $("naTabs").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.getAttribute("data-t")) tab = b.getAttribute("data-t");
+    if (b.getAttribute("data-r")) rng = +b.getAttribute("data-r");
+    tabs(); render();
+  });
+  function load() {
+    if (busy) return; busy = true;
+    var ctrl = new AbortController(), t = setTimeout(function () { ctrl.abort(); }, 20000);
+    fetch(API, { signal: ctrl.signal, cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error(r.status === 404 ? "notfound" : "http " + r.status);
+      return r.json();
+    }).then(function (j) { data = j; $("naErr").hidden = true; render(); }).catch(function (e) {
+      var eb = $("naErr"); eb.hidden = false;
+      eb.textContent = e && e.message === "notfound" ? "The data service has no network endpoint yet. Deploy the latest worker.js in Cloudflare." : "Could not load network data. Retrying automatically.";
+    }).then(function () { clearTimeout(t); busy = false; });
+  }
+  document.addEventListener("na:show", function () { tabs(); if (data) render(); load(); });
+  setInterval(function () { if (!na.hidden && !document.hidden) load(); }, 30000);
+  var rt = 0;
+  $("naBack").addEventListener("click", function () { location.hash = "map"; });
+  tabs();
 })();
 </script>
 </body>
