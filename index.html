@@ -2427,8 +2427,9 @@ try {
       }
     } else if (tab === "gas") {
       var gs = d.gas;
-      h += sec("Gas", "sources: Blockscout, growthepie") + tiles([tile("Gas price, average", gs ? gwei(gs.avg) : "-", "Blockscout estimate"), tile("Gas price, fast", gs ? gwei(gs.fast) : "-"), tile("Gas price, slow", gs ? gwei(gs.slow) : "-"),
-        tile("Avg base fee, last blocks", b ? gwei(b.avgBaseFee) : "-"), tile("Avg tx cost, last full day", usd(last(S.txcost)))]) +
+      h += sec("Gas", "sources: Base node, Blockscout, growthepie") + tiles([tile("Gas price now", d.nodeGas === null || d.nodeGas === undefined ? "-" : gwei(d.nodeGas), "from a Base node, same as the dashboard"),
+        tile("Avg base fee, last blocks", b ? gwei(b.avgBaseFee) : "-", "the network fee floor"), tile("Avg tx cost, last full day", usd(last(S.txcost)), "growthepie"),
+        tile("Blockscout estimate", gs ? gwei(gs.avg) : "-", "includes a tip, runs higher")]) +
         cols([chart("Average transaction cost (USD)", S.txcost, "var(--d-c)", usd, false)]);
       h += note("Median fee, gas price history and gas cost distribution are not included yet. They need a source that gives per-transaction fees.");
     } else if (tab === "adr") {
