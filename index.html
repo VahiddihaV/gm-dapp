@@ -401,7 +401,7 @@ try {
         <div class="d-card"><div class="d-card-h"><span class="t">New tokens (new pools)</span></div><div class="d-scroll" id="dFresh"></div></div>
       </div>
       <div class="d-note">Trending is GeckoTerminal's own ranking of Base pools (it mixes trading activity and attention); major tokens such as WETH and USDC are hidden. New pools are not vetted and many of them are scams or honeypots, so check any token yourself before buying.</div>
-      <div class="d-note">Transactions, addresses and blocks come from the Blockscout explorer and refresh every 30 seconds. Avg tx fee is an estimate: gas price times the average gas used per transaction today, without the L1 data fee that Base also charges. Growth percentages compare the last N days with the N days before. Daily charts are daily totals from growthepie and update once a day. TVL, DEX volume, fees and stablecoin supply come from DefiLlama. Average TPS is the transaction count of the last full day divided by 86,400 seconds. Percentage changes compare with the previous day.</div>
+      <div class="d-note">Transactions, addresses and blocks come from the Blockscout explorer and refresh every 30 seconds. Avg tx fee is an estimate: gas price times the average gas used per transaction today, without the L1 data fee that Base also charges. Growth percentages compare the last N days with the N days before. Daily charts are daily totals from growthepie and update once a day. TVL, DEX volume, fees and stablecoin supply come from DefiLlama. Average TPS is the transaction count of the latest day available (growthepie publishes it with a delay of about a day) divided by 86,400 seconds. Percentage changes compare with the previous day.</div>
       <div class="d-err" id="dErr" hidden></div>
     </section>
     <div class="pz-toast" id="pzToast" role="status"></div>
@@ -1456,7 +1456,7 @@ try {
   };
 
   renderDeployList();
-  startNetwork();
+  /* startNetwork(); the old gas cards are hidden, so polling the nodes is not needed */
   autoConnect();
 </script>
 <script>
@@ -1745,7 +1745,7 @@ try {
       lastW = w; cancelAnimationFrame(rq); rq = requestAnimationFrame(function () { render(shown); });
     }).observe(box);
   }
-  setInterval(function () { if (!document.hidden) refresh(); }, POLL);
+  setInterval(function () { if (!document.hidden && box.offsetParent !== null) refresh(); }, POLL);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
   window.addEventListener("online", refresh);
   refresh();
@@ -1970,14 +1970,14 @@ try {
       tile("Total transactions", compact(n.totalTx)),
       tile(n.tx24h ? "Transactions, last 24h" : "Transactions today", compact(n.tx24h || n.txToday)),
       tile("Total addresses", compact(n.totalAddresses)),
-      tile("Active addresses", act ? compact(act.value) : "-", act ? "last full day, " + dstr(act.date) : ""),
+      tile("Active addresses", act ? compact(act.value) : "-", act ? "latest day, " + dstr(act.date) : ""),
       tile("Total blocks", compact(n.totalBlocks)),
       tile("Avg block time", n.avgBlockTimeSec === null ? "-" : n.avgBlockTimeSec.toFixed(1) + " s"),
       tile("Base Avg Gas Price", fmtGwei(n.gasGwei)),
       tile("ETH Avg Gas Price", fmtGwei(n.ethGasGwei)),
       tile(n.avgFeeSource === "24h" ? "Avg tx fee, last 24h" : "Avg tx fee (est.)", n.avgFeeUsd === null || n.avgFeeUsd === undefined ? "-" : fmtFee(n.avgFeeUsd), n.avgFeeSource === "24h" ? "as reported by Blockscout" : n.avgFeeUsd == null ? "not reported right now" : "execution fee, no L1 data fee"),
       tile("Network utilization", n.utilization === null ? "-" : n.utilization.toFixed(1) + "%"),
-      tile("Avg TPS (last full day)", n.tpsAvg === null || n.tpsAvg === undefined ? "-" : n.tpsAvg.toFixed(1))
+      tile("Avg TPS (latest day)", n.tpsAvg === null || n.tpsAvg === undefined ? "-" : n.tpsAvg.toFixed(1))
     ].join("") : '<div class="d-card d-empty" style="grid-column:1/-1">Network data is unavailable right now.</div>';
     $("dSrcNet").textContent = "source: Blockscout" + (n && n.at ? ", updated " + tstr(n.at) : "") + (n && n.stale ? " (older data)" : "");
     $("dSrcAct").textContent = "source: growthepie (daily)" + (a.at ? ", checked " + tstr(a.at) : "");
