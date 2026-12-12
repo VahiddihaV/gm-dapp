@@ -2388,7 +2388,7 @@ try {
 
   function chart(title, series, color, fmt, zero) {
     var h = '<div class="d-card"><div class="d-card-h"><span class="t">' + esc(title) + "</span></div>";
-    var pts = series ? series.slice(-rng) : null;
+    var pts = series ? series.slice(-Math.max(rng, 7)) : null;
     if (!pts || pts.length < 2) return h + '<div class="d-empty">Data source is unavailable right now.</div></div>';
     var W = 600, H = 180, pl = 50, pr = 8, pt = 10, pb = 22, n = pts.length, min = Infinity, max = -Infinity, i;
     for (i = 0; i < n; i++) { if (pts[i][1] < min) min = pts[i][1]; if (pts[i][1] > max) max = pts[i][1]; }
@@ -2412,7 +2412,7 @@ try {
   function maxN(s) { var a = s ? s.slice(-rng) : null; return a && a.length ? Math.max.apply(null, a.map(function (p) { return p[1]; })) : null; }
 
   function view() {
-    var d = data, S = d.series || {}, b = d.blocks, h = "", R = rng + " days", up = function (v) { return v === null ? "" : v >= 0 ? "up" : "down"; };
+    var d = data, S = d.series || {}, b = d.blocks, h = "", R = rng === 1 ? "24 hours" : rng + " days", up = function (v) { return v === null ? "" : v >= 0 ? "up" : "down"; };
     if (tab === "act") {
       var g = growth(S.tx, rng);
       h += sec("Network activity", "source: growthepie, daily, last " + R) + tiles([
@@ -2429,7 +2429,12 @@ try {
         h += '<div class="d-card" style="margin-top:10px"><div class="d-scroll"><table class="d-table"><tr><th>Block</th><th>Age</th><th>Tx</th><th>Gas used</th><th>Base fee</th></tr>' +
           b.rows.map(function (r) { return "<tr><td>" + r.h.toLocaleString("en-US") + "</td><td>" + Math.max(0, Math.round((Date.now() - r.ts) / 1000)) + "s</td><td>" + (r.tx === null ? "-" : r.tx) + "</td><td>" + compact(r.gas) + "</td><td>" + gwei(r.fee) + "</td></tr>"; }).join("") + "</table></div></div>";
       }
-      h += note("This tab is live data from the latest blocks, so the 7D / 30D / 90D buttons do not apply to it.");
+      if (b && b.blockTime && S.tx) {
+        var bpd = 86400 / b.blockTime, tpb = S.tx.map(function (p) { return [p[0], p[1] / bpd]; });
+        h += sec("Over the selected range", "estimated from daily transactions") + tiles([tile("Avg transactions per block", avgN(tpb) === null ? "-" : avgN(tpb).toFixed(1), "last " + R + ", estimate"), tile("Blocks per day", compact(bpd), "at the current block time")]) +
+          cols([chart("Estimated transactions per block", tpb, "var(--d-a)", function (v) { return v.toFixed(1); }, true)]);
+      }
+      h += note("The first five cards and the block table are live and do not change with the range. The range section is an estimate: daily transactions divided by the number of blocks per day at the current block time.");
     } else if (tab === "gas") {
       var gs = d.gas;
       h += sec("Gas", "sources: Base node, Blockscout, growthepie") + tiles([tile("Gas price now", d.nodeGas === null || d.nodeGas === undefined ? "-" : gwei(d.nodeGas), "live, from a Base node"),
@@ -2453,8 +2458,15 @@ try {
         cols([chart("Revenue: fees paid by users (USD)", S.fees, "var(--d-a)", usd, true), chart("Onchain profit (USD)", S.profit, "var(--d-b)", usd, false)]);
       h += note("growthepie now calls this metric Revenue. It is the gas fees users paid, not the money the sequencer keeps. Profit is that revenue minus what Base pays to Ethereum.");
     } else {
-      h += sec("Smart wallets", "") + '<div class="d-card d-empty">Smart wallet numbers are not available yet.</div>';
-      h += note("The only free number I had, the transaction count of the ERC-4337 EntryPoint contract, did not match the explorer and is far too low for how busy Base smart wallets are, so I removed it. Real UserOperation, bundler and paymaster numbers need an indexer.");
+      var sm = d.smart;
+      h += sec("Smart wallets", "source: ERC-4337 EntryPoint logs, live sample");
+      if (!sm) h += '<div class="d-card d-empty">Could not read smart wallet activity: ' + esc((d.errors && d.errors.smart) || "no data") + "</div>";
+      else {
+        var mins = Math.round((sm.blocks * ((b && b.blockTime) || 2)) / 60 * 10) / 10, sh = function (x) { return sm.userOps ? (100 * x / sm.userOps).toFixed(1) + "%" : "-"; };
+        h += tiles([tile("UserOperations in the sample", compact(sm.userOps), "last " + sm.blocks + " blocks, about " + mins + " min"), tile("Sponsored by a paymaster", sh(sm.sponsored), compact(sm.sponsored) + " UserOps"),
+          tile("Failed UserOperations", sh(sm.failed), compact(sm.failed) + " UserOps"), tile("Unique smart accounts", compact(sm.senders), "in the sample"), tile("EntryPoint v0.7 share", sh(sm.v07), compact(sm.v07) + " v0.7, " + compact(sm.v06) + " v0.6")]);
+      }
+      h += note("This is a live sample of the most recent blocks, not a daily total, so the range buttons do not change it. It counts UserOperationEvent logs from the two ERC-4337 EntryPoint contracts. Daily totals would need an indexer.");
     }
     return h;
   }
@@ -2469,7 +2481,7 @@ try {
   }
   function tabs() {
     var h = TABS.map(function (t) { return '<button type="button" class="d-btn' + (t[0] === tab ? " on" : "") + '" data-t="' + t[0] + '">' + t[1] + "</button>"; }).join("");
-    h += '<span style="flex:1"></span>' + [7, 30, 90].map(function (d) { return '<button type="button" class="d-btn sm' + (rng === d ? " on" : "") + '" data-r="' + d + '">' + d + "D</button>"; }).join("");
+    h += '<span style="flex:1"></span>' + [1, 7, 30, 90].map(function (d) { return '<button type="button" class="d-btn sm' + (rng === d ? " on" : "") + '" data-r="' + d + '">' + (d === 1 ? "24H" : d + "D") + "</button>"; }).join("");
     $("naTabs").innerHTML = h;
   }
   $("naTabs").addEventListener("click", function (e) {
