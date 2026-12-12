@@ -2295,13 +2295,15 @@ try {
     box.innerHTML = h;
     renderUse(r);
   }
+  var clsN = 0;
   async function classify(addr, my) {
+    var cid = ++clsN;
     $("wcDiv").innerHTML = '<div class="d-empty">Classifying contracts...</div>';
     for (var i = 0; i < 12; i++) {
       var r;
       try { r = await getJson(API + "/contracts?address=" + addr, 60000); }
       catch (e) { if (my === run) $("wcDiv").innerHTML = '<div class="d-empty">Could not classify contracts: ' + esc(e.message || e) + "</div>"; return; }
-      if (my !== run) return;
+      if (my !== run || cid !== clsN) return;
       renderMix(r, r.done);
       if (r.done || !r.total) return;
       await sleep(250);
@@ -2408,6 +2410,17 @@ try {
     $("wcWarn").hidden = true; $("wcNote").textContent = "";
     $("wcTiles").innerHTML = ["Total transactions", "Gas fees paid", "First transaction", "Total volume", "Unique contracts", "Active days", "ETH balance", "Last activity"].map(function (l) { return tile(l, "...", ""); }).join("");
   }
+  async function waitScore(addr, my) {
+    for (var i = 0; i < 200; i++) {
+      if (my !== run) return null;
+      if (typeof V !== "undefined" && V.addr === addr) {
+        if (V.fresh && V.out) return V.out;
+        if (V.apiErr && !V.running) throw new Error(V.apiErr);
+      }
+      await sleep(600);
+    }
+    throw new Error("the request took too long");
+  }
   async function analyze(raw) {
     var addr = String(raw || "").trim().toLowerCase();
     if (!/^0x[0-9a-f]{40}$/.test(addr)) { setErr("Enter a valid 0x wallet address."); return; }
@@ -2417,14 +2430,14 @@ try {
     $("wcGo").disabled = true;
     driveOld(addr, my);
     var d;
-    try { d = await getJson(API + "/score?address=" + addr + "&light=1", 90000); }
+    try { d = await waitScore(addr, my); if (!d) return; }
     catch (e) { if (my !== run) return; $("wcGo").disabled = false; setErr("Could not read the charts for this wallet: " + (e.name === "AbortError" ? "the request took too long" : (e.message || e)) + ". Try again in a moment."); return; }
     if (my !== run) return;
     $("wcGo").disabled = false;
     if (!d.analytics) { setErr("The data service is an older version. Deploy the latest worker.js in Cloudflare."); return; }
     st = { addr: addr, d: d };
     $("wcUpdated").textContent = shortA(addr) + " \u00b7 " + new Date().toLocaleTimeString([], { hour12: false });
-    drawStreaks(d); drawTimeline(); drawDist(d.analytics, d); paintTiles(); loadPf(addr, my);
+    drawStreaks(d); drawTimeline(); drawDist(d.analytics, d); paintTiles(); loadPf(addr, my); classify(addr, my);
   }
   async function myAddress() {
     try { if (window.ethereum && window.ethereum.request) { var a = await window.ethereum.request({ method: "eth_accounts" }); if (a && a[0]) return a[0]; } } catch (e) {}
@@ -2563,9 +2576,9 @@ try {
     } else if (tab === "perf") {
       h += sec("Performance", "sources: growthepie (daily), Blockscout (live)") + tiles([tile("Avg TPS, last " + R, avgN(S.tps) === null ? "-" : avgN(S.tps).toFixed(1), "transactions per day / 86,400"), tile("Peak day TPS", maxN(S.tps) === null ? "-" : maxN(S.tps).toFixed(1), "highest in the last " + R),
         tile("Avg block time", b && b.blockTime ? b.blockTime.toFixed(2) + " s" : "-", "live"), tile("Network utilization", d.utilization === null ? "-" : d.utilization.toFixed(1) + "%", "live"),
-        (function () { var pw = hw(d.txHist), fr = pw && pw.n ? 100 * pw.f / pw.n : (d.txSample ? 100 * d.txSample.failed / d.txSample.n : null); return tile("Failed tx rate (estimate)", fr === null ? "-" : fr.toFixed(2) + "%", pw && pw.n ? "sampled: " + compact(pw.n) + " transactions" : "latest sample"); })()]) +
+        (function () { var pw = hw(d.txHist), fr = pw && pw.fn ? 100 * pw.f / pw.fn : (d.txSample && d.txSample.failN ? 100 * d.txSample.failed / d.txSample.failN : null); return tile("Failed tx rate (estimate)", fr === null ? "-" : fr.toFixed(2) + "%", pw && pw.fn ? "sampled: " + compact(pw.fn) + " transactions" : "latest sample"); })()]) +
         cols([chart("Transactions per second (daily average)", S.tps, "var(--d-a)", function (v) { return v.toFixed(1); }, true)]);
-      h += chartOrNote("Failed transaction rate (%, estimate)", dser(d.txHist, function (r) { return [r[0], r[1] ? 100 * r[2] / r[1] : null]; }), "var(--d-down)", function (v) { return v.toFixed(2) + "%"; }, true);
+      h += chartOrNote("Failed transaction rate (%, estimate)", dser(d.txHist, function (r) { return [r[0], r[6] ? 100 * r[2] / r[6] : null]; }), "var(--d-down)", function (v) { return v.toFixed(2) + "%"; }, true);
       h += note("The failed transaction rate is estimated from samples of the latest transactions, so it moves as samples accumulate. It is not an exact daily figure.");
     } else if (tab === "rev") {
       h += sec("Revenue and fees", "source: growthepie, USD per day, last " + R) + tiles([tile("Revenue, last " + R, usd(sumN(S.fees)), "fees paid by users"), tile("Avg revenue per day", usd(avgN(S.fees))),
@@ -2573,9 +2586,9 @@ try {
         cols([chart("Revenue: fees paid by users (USD)", S.fees, "var(--d-a)", usd, true), chart("Cost of revenue: L1 rent paid (USD)", S.rent, "var(--d-down)", usd, true), chart("Onchain profit (USD)", S.profit, "var(--d-b)", usd, false)]);
       h += note("growthepie now calls this metric Revenue. It is the gas fees users paid, not the money the sequencer keeps. Profit is that revenue minus what Base pays to Ethereum.");
     } else if (tab === "dep") {
-      var dw = hw(d.txHist), shr = dw && dw.n ? dw.d / dw.n : (d.txSample ? d.txSample.deploys / d.txSample.n : null), txd = avgN(S.tx);
+      var dw = hw(d.txHist), shr = dw && dw.n ? dw.d / dw.n : (d.txSample && d.txSample.n ? d.txSample.deploys / d.txSample.n : null), txd = avgN(S.tx);
       h += sec("Contract deployments", "estimated from samples of the latest transactions") + tiles([tile("Share of transactions that deploy a contract", shr === null ? "-" : (shr * 100).toFixed(2) + "%", dw && dw.n ? "sampled: " + compact(dw.n) + " transactions" : "latest sample"),
-        tile("Estimated deployments per day", shr === null || txd === null ? "-" : compact(shr * txd), "share x avg daily transactions, last " + R), tile("Deployments in the latest sample", d.txSample ? String(d.txSample.deploys) : "-", d.txSample ? "of " + d.txSample.n + " transactions" : "")]);
+        tile("Estimated deployments per day", shr === null || txd === null ? "-" : compact(shr * txd), "share x avg daily transactions, last " + R), tile("Deployments in the latest sample", d.txSample && d.txSample.n ? String(d.txSample.deploys) : "-", d.txSample && d.txSample.n ? "of " + d.txSample.n + " transactions" : "")]);
       h += chartOrNote("Share of transactions that deploy a contract (%)", dser(d.txHist, function (r) { return [r[0], r[1] ? 100 * r[3] / r[1] : null]; }), "var(--d-c)", function (v) { return v.toFixed(2) + "%"; }, true);
       h += note("These are estimates, not exact counts: the data service samples the latest transactions every few minutes and scales the share up to the daily transaction count. Unique contract deployers are not included.");
     } else {
