@@ -1875,7 +1875,7 @@ try {
       if (rs[0].status === "fulfilled") { var seen = {}; out.trending = gtPools(rs[0].value).filter(function (p) { if (GT_SKIP[p.symbol.toUpperCase()] || seen[p.symbol]) return false; seen[p.symbol] = 1; return true; }).slice(0, 8); } else out.err.push("trending " + (rs[0].reason && rs[0].reason.message || "failed"));
       if (rs[1].status === "fulfilled") out.fresh = gtPools(rs[1].value).slice(0, 8); else out.err.push("new " + (rs[1].reason && rs[1].reason.message || "failed"));
       tokDirect = out; tokBusy = false;
-      if (data) renderTokens();
+      if (data) { renderTokens(); showErrs(); }
     });
   }
   function renderTokens() {
@@ -1963,6 +1963,12 @@ try {
     el.innerHTML = h + "</table>";
   }
 
+  function showErrs() {
+    if (!data) return;
+    var errs = data.errors || {}, keys = Object.keys(errs).filter(function (k) { return !(k.indexOf("tokens") === 0 && tokDirect && (tokDirect.trending || tokDirect.fresh)); });
+    var eb = $("dErr");
+    if (keys.length) { eb.hidden = false; eb.textContent = "Some data sources did not respond: " + keys.map(function (k) { return k + " (" + String(errs[k]).slice(0, 70) + ")"; }).join("; ") + ". They are retried automatically."; } else eb.hidden = true;
+  }
   function render() {
     var n = data.network, d = data.defi || {}, a = data.activity || {};
     var act = n && n.activeAddr;
@@ -2010,9 +2016,7 @@ try {
     renderTokens();
     drawCharts();
     $("dUpdated").textContent = "Updated " + tstr(data.at);
-    var errs = data.errors || {}, keys = Object.keys(errs);
-    var eb = $("dErr");
-    if (keys.length) { eb.hidden = false; eb.textContent = "Some data sources did not respond: " + keys.map(function (k) { return k + " (" + String(errs[k]).slice(0, 70) + ")"; }).join("; ") + ". They are retried automatically."; } else eb.hidden = true;
+    showErrs();
   }
 
   function load() {
@@ -2442,8 +2446,7 @@ try {
     } else if (tab === "gas") {
       var gs = d.gas;
       h += sec("Gas", "sources: Base node, Blockscout, growthepie") + tiles([tile("Gas price now", d.nodeGas === null || d.nodeGas === undefined ? "-" : gwei(d.nodeGas), "live, from a Base node"),
-        tile("Avg base fee, last blocks", b ? gwei(b.avgBaseFee) : "-", "live, the network fee floor"), tile("Avg tx cost, last " + R, usd(avgN(S.txcost)), "average of the daily values"),
-        tile("Blockscout estimate", gs ? gwei(gs.avg) : "-", "live, includes a tip, runs higher")]) +
+        tile("Avg base fee, last blocks", b ? gwei(b.avgBaseFee) : "-", "live, the network fee floor"), tile("Avg tx cost, last " + R, usd(avgN(S.txcost)), "average of the daily values")]) +
         cols([chart("Average transaction cost (USD)", S.txcost, "var(--d-c)", usd, false)]);
       h += note("The two live gas cards do not change with the range buttons. Median fee, gas price history and gas cost distribution are not included yet.");
     } else if (tab === "adr") {
