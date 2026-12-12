@@ -2407,17 +2407,21 @@ try {
   function cols(a) { return '<div class="d-charts">' + a.join("") + "</div>"; }
   function tiles(a) { return '<div class="d-tiles">' + a.join("") + "</div>"; }
 
+  function sumN(s) { return s ? s.slice(-rng).reduce(function (x, p) { return x + p[1]; }, 0) : null; }
+  function avgN(s) { var a = s ? s.slice(-rng) : null; return a && a.length ? sumN(s) / a.length : null; }
+  function maxN(s) { var a = s ? s.slice(-rng) : null; return a && a.length ? Math.max.apply(null, a.map(function (p) { return p[1]; })) : null; }
+
   function view() {
-    var d = data, S = d.series || {}, b = d.blocks, h = "", up = function (v) { return v === null ? "" : v >= 0 ? "up" : "down"; };
+    var d = data, S = d.series || {}, b = d.blocks, h = "", R = rng + " days", up = function (v) { return v === null ? "" : v >= 0 ? "up" : "down"; };
     if (tab === "act") {
-      var g7 = growth(S.tx, 7), g30 = growth(S.tx, 30);
-      h += sec("Network activity", "source: growthepie, daily, last full day") + tiles([
-        tile("Transactions, last full day", compact(last(S.tx))), tile("Growth, 7 days", pct(g7), "vs previous 7 days", up(g7)), tile("Growth, 30 days", pct(g30), "vs previous 30 days", up(g30)),
-        tile("Active addresses, last full day", compact(last(S.daa)))
+      var g = growth(S.tx, rng);
+      h += sec("Network activity", "source: growthepie, daily, last " + R) + tiles([
+        tile("Transactions, last " + R, compact(sumN(S.tx)), "total"), tile("Avg transactions per day", compact(avgN(S.tx)), "last " + R),
+        tile("Growth", pct(g), "vs the previous " + R, up(g)), tile("Avg active addresses per day", compact(avgN(S.daa)), "last " + R)
       ]) + cols([chart("Daily transactions", S.tx, "var(--d-a)", compact, true), chart("Daily active addresses", S.daa, "var(--d-b)", compact, true)]);
       h += note("Failed and successful transactions are not split here because no free source gives that daily split for Base.");
     } else if (tab === "blk") {
-      h += sec("Latest blocks", "source: Blockscout, last " + (b ? b.sample : 0) + " blocks");
+      h += sec("Latest blocks", "source: Blockscout, live, last " + (b ? b.sample : 0) + " blocks");
       if (!b) h += '<div class="d-card d-empty">Block data is unavailable right now.</div>';
       else {
         h += tiles([tile("Latest block", b.latest.toLocaleString("en-US")), tile("Avg block time", b.blockTime ? b.blockTime.toFixed(2) + " s" : "-"), tile("Avg transactions per block", compact(b.avgTx)),
@@ -2425,30 +2429,32 @@ try {
         h += '<div class="d-card" style="margin-top:10px"><div class="d-scroll"><table class="d-table"><tr><th>Block</th><th>Age</th><th>Tx</th><th>Gas used</th><th>Base fee</th></tr>' +
           b.rows.map(function (r) { return "<tr><td>" + r.h.toLocaleString("en-US") + "</td><td>" + Math.max(0, Math.round((Date.now() - r.ts) / 1000)) + "s</td><td>" + (r.tx === null ? "-" : r.tx) + "</td><td>" + compact(r.gas) + "</td><td>" + gwei(r.fee) + "</td></tr>"; }).join("") + "</table></div></div>";
       }
+      h += note("This tab is live data from the latest blocks, so the 7D / 30D / 90D buttons do not apply to it.");
     } else if (tab === "gas") {
       var gs = d.gas;
-      h += sec("Gas", "sources: Base node, Blockscout, growthepie") + tiles([tile("Gas price now", d.nodeGas === null || d.nodeGas === undefined ? "-" : gwei(d.nodeGas), "from a Base node, same as the dashboard"),
-        tile("Avg base fee, last blocks", b ? gwei(b.avgBaseFee) : "-", "the network fee floor"), tile("Avg tx cost, last full day", usd(last(S.txcost)), "growthepie"),
-        tile("Blockscout estimate", gs ? gwei(gs.avg) : "-", "includes a tip, runs higher")]) +
+      h += sec("Gas", "sources: Base node, Blockscout, growthepie") + tiles([tile("Gas price now", d.nodeGas === null || d.nodeGas === undefined ? "-" : gwei(d.nodeGas), "live, from a Base node"),
+        tile("Avg base fee, last blocks", b ? gwei(b.avgBaseFee) : "-", "live, the network fee floor"), tile("Avg tx cost, last " + R, usd(avgN(S.txcost)), "average of the daily values"),
+        tile("Blockscout estimate", gs ? gwei(gs.avg) : "-", "live, includes a tip, runs higher")]) +
         cols([chart("Average transaction cost (USD)", S.txcost, "var(--d-c)", usd, false)]);
-      h += note("Median fee, gas price history and gas cost distribution are not included yet. They need a source that gives per-transaction fees.");
+      h += note("The two live gas cards do not change with the range buttons. Median fee, gas price history and gas cost distribution are not included yet.");
     } else if (tab === "adr") {
-      var a7 = growth(S.daa, 7), a30 = growth(S.daa, 30);
-      h += sec("Addresses", "source: growthepie, daily") + tiles([tile("Active addresses, last full day", compact(last(S.daa))), tile("Growth, 7 days", pct(a7), "vs previous 7 days", up(a7)), tile("Growth, 30 days", pct(a30), "vs previous 30 days", up(a30))]) +
-        cols([chart("Daily active addresses", S.daa, "var(--d-b)", compact, true)]);
+      var ag = growth(S.daa, rng);
+      h += sec("Addresses", "source: growthepie, daily, last " + R) + tiles([tile("Avg active addresses per day", compact(avgN(S.daa)), "last " + R), tile("Peak day", compact(maxN(S.daa)), "highest in the last " + R),
+        tile("Growth", pct(ag), "vs the previous " + R, up(ag))]) + cols([chart("Daily active addresses", S.daa, "var(--d-b)", compact, true)]);
       h += note("New, returning and total address counts are not shown, because I have no free source I trust for them.");
     } else if (tab === "perf") {
-      h += sec("Performance", "sources: growthepie, Blockscout") + tiles([tile("TPS, last full day", last(S.tps) === null ? "-" : last(S.tps).toFixed(1), "daily average"), tile("Avg block time", b && b.blockTime ? b.blockTime.toFixed(2) + " s" : "-"),
-        tile("Network utilization", d.utilization === null ? "-" : d.utilization.toFixed(1) + "%", "Blockscout"), tile("Block fill, last blocks", b && b.avgFill !== null ? b.avgFill.toFixed(1) + "%" : "-", "gas used vs limit")]) +
+      h += sec("Performance", "sources: growthepie (daily), Blockscout (live)") + tiles([tile("Avg TPS, last " + R, avgN(S.tps) === null ? "-" : avgN(S.tps).toFixed(1), "transactions per day / 86,400"), tile("Peak day TPS", maxN(S.tps) === null ? "-" : maxN(S.tps).toFixed(1), "highest in the last " + R),
+        tile("Avg block time", b && b.blockTime ? b.blockTime.toFixed(2) + " s" : "-", "live"), tile("Network utilization", d.utilization === null ? "-" : d.utilization.toFixed(1) + "%", "live, Blockscout")]) +
         cols([chart("Transactions per second (daily average)", S.tps, "var(--d-a)", function (v) { return v.toFixed(1); }, true)]);
       h += note("Failed transaction rate and confirmation status are not included yet.");
     } else if (tab === "rev") {
-      h += sec("Revenue and fees", "source: growthepie, USD per day") + tiles([tile("Fees paid, last full day", usd(last(S.fees))), tile("Profit, last full day", usd(last(S.profit)), "as defined by growthepie")]) +
-        cols([chart("Fees paid by users (USD)", S.fees, "var(--d-a)", usd, true), chart("Profit (USD)", S.profit, "var(--d-b)", usd, false)]);
-      h += note("Fees paid by users, sequencer revenue and protocol revenue are different things. These charts show what growthepie reports; check their definitions before quoting a number.");
+      h += sec("Revenue and fees", "source: growthepie, USD per day, last " + R) + tiles([tile("Revenue, last " + R, usd(sumN(S.fees)), "fees paid by users"), tile("Avg revenue per day", usd(avgN(S.fees))),
+        tile("Onchain profit, last " + R, usd(sumN(S.profit)), "revenue minus costs paid to L1")]) +
+        cols([chart("Revenue: fees paid by users (USD)", S.fees, "var(--d-a)", usd, true), chart("Onchain profit (USD)", S.profit, "var(--d-b)", usd, false)]);
+      h += note("growthepie now calls this metric Revenue. It is the gas fees users paid, not the money the sequencer keeps. Profit is that revenue minus what Base pays to Ethereum.");
     } else {
-      h += sec("Smart wallets", "source: Blockscout") + tiles([tile("EntryPoint v0.7 transactions", d.ep07 === null ? "-" : compact(d.ep07), "all time, ERC-4337"), tile("EntryPoint v0.6 transactions", d.ep06 === null ? "-" : compact(d.ep06), "all time, ERC-4337")]);
-      h += note("These are all-time transaction counts of the two ERC-4337 EntryPoint contracts, a rough sign of smart account use. UserOperations, paymaster and sponsored transaction numbers need an indexer and are not included.");
+      h += sec("Smart wallets", "") + '<div class="d-card d-empty">Smart wallet numbers are not available yet.</div>';
+      h += note("The only free number I had, the transaction count of the ERC-4337 EntryPoint contract, did not match the explorer and is far too low for how busy Base smart wallets are, so I removed it. Real UserOperation, bundler and paymaster numbers need an indexer.");
     }
     return h;
   }
