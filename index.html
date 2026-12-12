@@ -2319,12 +2319,19 @@ try {
     var first = d.firstAny || a.firstSent, days = first ? Math.floor((Date.now() - first) / DAY) : null;
     var avg = "-", avgS = "";
     if (vd && vd.feeKnown > 0) { avg = (Number(vd.feeWei) / 1e18 / vd.feeKnown).toFixed(8) + " ETH"; avgS = vd.feeKnown < vd.feeTotal ? "partial, fees still loading" : "gas fees paid / transactions"; }
-    var failed = d.countSource === "nonce" ? d.unlisted : null, rk = d.ageRank, p = PF;
+    var hasN = d.nonce !== null && d.nonce !== undefined, failed = hasN && d.nonce >= d.listed ? d.nonce - d.listed : null, rk = d.ageRank, p = PF;
+    var failedSub = !hasN ? "account nonce unavailable" : failed === null ? "nonce is below the listed count" : d.delegated ? "nonce minus successful, also counts account upgrades" : "nonce minus successful";
+    var ageTxt, ageSub;
+    if (rk && rk.olderThanPct !== null && rk.n >= 10) { ageTxt = "Older than " + rk.olderThanPct + "%"; ageSub = "of " + rk.n + " wallets checked here"; }
+    else {
+      ageTxt = days === null ? "-" : days > 730 ? "2+ years old" : days > 365 ? "1 to 2 years old" : days > 180 ? "6 to 12 months old" : days > 30 ? "1 to 6 months old" : "Under 1 month old";
+      ageSub = "rank needs 10+ wallets, " + (rk ? rk.n : 0) + " checked so far";
+    }
     var tt = p && p.tokenTransfers ? compact(p.tokenTransfers.n) + (p.tokenTransfers.trunc ? "+" : "") : (p ? "-" : "...");
     var nm = p && p.nftMints ? compact(p.nftMints.n) + (p.nftMints.trunc ? "+" : "") : (p ? "-" : "...");
     $("wcExtra").innerHTML = [
       tile("Successful transactions", compact(d.listed), "sent by this wallet"),
-      tile("Failed transactions (est.)", failed === null ? "-" : compact(failed), "nonce minus successful"),
+      tile("Failed transactions (est.)", failed === null ? "-" : compact(failed), failedSub),
       tile("Avg gas per transaction", avg, avgS),
       tile("Unique addresses", compact(d.uniqueTos), "sent to"),
       tile("Contract interactions", compact(d.contractTx) + (d.consKnown < d.consTotal ? "+" : ""), "transactions to contracts"),
@@ -2333,7 +2340,7 @@ try {
       tile("NFT mints", nm, "ERC-721 and ERC-1155"),
       tile("Days since first transaction", days === null ? "-" : days.toLocaleString("en-US")),
       tile("Active weeks / months", (a.activeWeeks || 0) + " / " + (a.activeMonths || 0)),
-      tile("Wallet age rank", rk && rk.olderThanPct !== null ? "Older than " + rk.olderThanPct + "%" : "-", rk ? "of " + rk.n + " wallets checked here" : "")
+      tile("Wallet age", ageTxt, ageSub)
     ].join("");
   }
   function renderPf() {
@@ -2553,7 +2560,7 @@ try {
         h += tiles([tile("Estimated UserOps per day", compact((w0.u / w0.b) * bpd0), "average over the last " + R), tile("Sponsored by a paymaster", s2(w0.sp), "of sampled UserOps"), tile("Failed UserOperations", s2(w0.f), "of sampled UserOps"),
           tile("Samples used", String(w0.n), "cover about " + cover.toFixed(1) + "% of the time")]);
         var dser = sh0.daily.map(function (r) { return [r[0], (r[2] / r[1]) * bpd0]; });
-        h += cols([chart("Estimated UserOps per day", dser, "var(--d-c)", compact, true)]);
+        h += dser.length >= 2 ? cols([chart("Estimated UserOps per day", dser, "var(--d-c)", compact, true)]) : note("The chart needs samples from at least two different days, so it will appear after the second day of collecting.");
         h += note("These are estimates, not exact counts: short samples of blocks are scaled up to a full day. The more samples, the closer they get. History starts from the first sample saved, so long ranges show fewer days at first.");
       }
       var sm = d.smart;
