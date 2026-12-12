@@ -439,7 +439,13 @@ try {
         <div class="d-tiles" id="wcPeaks" style="margin-top:10px"></div>
         <div class="d-sec"><h2>Contract diversity</h2><span class="d-src" id="wcDivSrc">source: Blockscout</span></div>
         <div class="d-card" id="wcDiv"><div class="d-empty">Waiting for the wallet data...</div></div>
-        <div class="d-note">Only successful transactions sent by this wallet are counted, so failed transactions, incoming transfers, internal contract calls and smart account (UserOps) activity are not included. Times are in UTC and show when transactions happened, not when the owner was online. Contract categories come from simple keyword rules on the public contract name, token type and tags; they can be wrong or incomplete, and gaming contracts are not detected.</div>
+        <div class="d-sec"><h2>DEX, DeFi, bridge and NFT contract usage</h2><span class="d-src">from the contract categories above</span></div>
+        <div class="d-charts" id="wcUse"><div class="d-card d-empty">Waiting for the contract classification...</div></div>
+        <div class="d-sec"><h2>More activity numbers</h2><span class="d-src">wallet data and token transfers</span></div>
+        <div class="d-tiles" id="wcExtra"></div>
+        <div class="d-sec"><h2>Portfolio</h2><span class="d-src">balances: Alchemy, prices: DefiLlama</span></div>
+        <div id="wcPf"><div class="d-card d-empty">Waiting for the wallet data...</div></div>
+        <div class="d-note">Not included: DeFi lending, borrowing and liquidity positions (they need a paid positions API), historical portfolio value, bridge deposits into Base, and the activity heatmap (removed earlier). "Failed" is an estimate: the wallet nonce minus the successful transactions, so it also includes account upgrades. Wallet age rank only compares with wallets checked on this site. Only successful transactions sent by this wallet are counted, so failed transactions, incoming transfers, internal contract calls and smart account (UserOps) activity are not included. Times are in UTC and show when transactions happened, not when the owner was online. Contract categories come from simple keyword rules on the public contract name, token type and tags; they can be wrong or incomplete, and gaming contracts are not detected.</div>
       </div>
     </section>
     <section class="dash" id="na" hidden>
@@ -2223,6 +2229,7 @@ try {
       tile("Last activity", last ? dstr(msDate(last)) : (a ? "-" : "..."), last ? ago(last) : "")
     ].join("");
     $("wcNote").textContent = otxt("scoreNote");
+    paintExtra();
   }
   function drawStreaks(d) {
     var a = d.analytics;
@@ -2286,6 +2293,7 @@ try {
     }
     h += '<div class="d-src" style="margin-top:8px">Shares use the classified contracts only (' + (r.totalInteractions ? Math.round(r.classifiedInteractions / r.totalInteractions * 100) : 0) + "% of contract interactions so far).</div>";
     box.innerHTML = h;
+    renderUse(r);
   }
   async function classify(addr, my) {
     $("wcDiv").innerHTML = '<div class="d-empty">Classifying contracts...</div>';
@@ -2300,12 +2308,84 @@ try {
     }
   }
 
+  /* ---------- extra numbers, portfolio, usage ---------- */
+  var PF = null, PFERR = "";
+  function usd(n) { return n === null || n === undefined || !isFinite(n) ? "-" : "$" + (n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e4 ? (n / 1e3).toFixed(1) + "K" : n.toFixed(2)); }
+  var PAL = ["#1753f2", "#0f9d8a", "#e5484d", "#f5a524", "#7c5cf0", "#d946a8", "#64748b", "#94a3b8"];
+  function paintExtra() {
+    var d = st && st.d; if (!d) return;
+    var a = d.analytics, vd = null;
+    try { vd = typeof viewData === "function" ? viewData() : null; } catch (e) {}
+    var first = d.firstAny || a.firstSent, days = first ? Math.floor((Date.now() - first) / DAY) : null;
+    var avg = "-", avgS = "";
+    if (vd && vd.feeKnown > 0) { avg = (Number(vd.feeWei) / 1e18 / vd.feeKnown).toFixed(8) + " ETH"; avgS = vd.feeKnown < vd.feeTotal ? "partial, fees still loading" : "gas fees paid / transactions"; }
+    var failed = d.countSource === "nonce" ? d.unlisted : null, rk = d.ageRank, p = PF;
+    var tt = p && p.tokenTransfers ? compact(p.tokenTransfers.n) + (p.tokenTransfers.trunc ? "+" : "") : (p ? "-" : "...");
+    var nm = p && p.nftMints ? compact(p.nftMints.n) + (p.nftMints.trunc ? "+" : "") : (p ? "-" : "...");
+    $("wcExtra").innerHTML = [
+      tile("Successful transactions", compact(d.listed), "sent by this wallet"),
+      tile("Failed transactions (est.)", failed === null ? "-" : compact(failed), "nonce minus successful"),
+      tile("Avg gas per transaction", avg, avgS),
+      tile("Unique addresses", compact(d.uniqueTos), "sent to"),
+      tile("Contract interactions", compact(d.contractTx) + (d.consKnown < d.consTotal ? "+" : ""), "transactions to contracts"),
+      tile("Contract deployments", compact(d.deploys)),
+      tile("Token transfers", tt, "ERC-20, in and out"),
+      tile("NFT mints", nm, "ERC-721 and ERC-1155"),
+      tile("Days since first transaction", days === null ? "-" : days.toLocaleString("en-US")),
+      tile("Active weeks / months", (a.activeWeeks || 0) + " / " + (a.activeMonths || 0)),
+      tile("Wallet age rank", rk && rk.olderThanPct !== null ? "Older than " + rk.olderThanPct + "%" : "-", rk ? "of " + rk.n + " wallets checked here" : "")
+    ].join("");
+  }
+  function renderPf() {
+    var box = $("wcPf"), d = st && st.d, p = PF;
+    if (!d) return;
+    if (PFERR) { box.innerHTML = '<div class="d-card d-empty">Could not load the portfolio: ' + esc(PFERR) + "</div>"; return; }
+    if (!p) { box.innerHTML = '<div class="d-card d-empty">Loading the portfolio...</div>'; return; }
+    var price = d.price || 0, ethAmt = d.info === false ? null : Number(d.balWei) / 1e18, ethUsd = ethAmt !== null && price ? ethAmt * price : null;
+    var tokUsd = p.tokensUsd, total = (ethUsd || 0) + (tokUsd || 0);
+    var rows = [];
+    if (ethUsd) rows.push({ n: "ETH", v: ethUsd, amt: ethAmt });
+    (p.tokens || []).forEach(function (t) { rows.push({ n: t.sym, v: t.usd, amt: t.amt }); });
+    rows.sort(function (x, y) { return y.v - x.v; });
+    var h = '<div class="d-tiles">' + [tile("Total value", usd(total), "ETH + priced tokens"), tile("ETH", usd(ethUsd), ethAmt === null ? "" : ethAmt.toFixed(4) + " ETH"), tile("Priced tokens", usd(tokUsd), (p.pricedCount || 0) + " tokens"), tile("Tokens without a price", String(p.unpriced || 0), "not counted, often spam or tiny")].join("") + "</div>";
+    if (rows.length && total > 0) {
+      var top = rows.slice(0, 7), rest = rows.slice(7).reduce(function (s, r) { return s + r.v; }, 0);
+      if (rest > 0) top.push({ n: "Others", v: rest });
+      h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Portfolio allocation</span></div><div class="wc-bar">' + top.map(function (r, i) { return '<span style="width:' + (r.v / total * 100).toFixed(2) + "%;background:" + PAL[i % PAL.length] + '" title="' + esc(r.n) + '"></span>'; }).join("") + "</div>";
+      h += '<table class="d-table"><tr><th>Asset</th><th>Amount</th><th>Value</th><th>Share</th></tr>' + top.map(function (r, i) { return '<tr><td><span class="wc-dot" style="background:' + PAL[i % PAL.length] + '"></span>' + esc(r.n) + "</td><td>" + (r.amt === undefined ? "" : compact(r.amt)) + "</td><td>" + usd(r.v) + "</td><td>" + (r.v / total * 100).toFixed(1) + "%</td></tr>"; }).join("") + "</table></div>";
+    } else h += '<div class="d-card d-empty" style="margin-top:10px">No priced assets found.</div>';
+    var n = p.nft;
+    if (n) {
+      var lp = n.top.filter(function (c) { return /position|liquidity|slipstream|nonfungible/i.test(c.name); });
+      h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">NFT holdings</span><span class="d-src">' + compact(n.total) + " NFTs in " + n.collections + (n.more ? "+" : "") + " collections, spam hidden</span></div>";
+      h += n.top.length ? '<table class="d-table"><tr><th>Collection</th><th>Owned</th></tr>' + n.top.map(function (c) { return '<tr><td><a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/address/' + c.a + '">' + esc(c.name) + "</a></td><td>" + c.n + "</td></tr>"; }).join("") + "</table>" : '<div class="d-empty">No NFTs found.</div>';
+      if (lp.length) h += '<div class="d-note">Liquidity position NFTs found: ' + lp.map(function (c) { return esc(c.name) + " (" + c.n + ")"; }).join(", ") + ". These usually mean open liquidity pool positions. Their value is not included above.</div>";
+      h += "</div>";
+    }
+    box.innerHTML = h;
+  }
+  function loadPf(addr, my) {
+    PF = null; PFERR = ""; renderPf();
+    getJson(API + "/portfolio?address=" + addr, 60000).then(function (p) { if (my !== run) return; PF = p; renderPf(); paintExtra(); }).catch(function (e) { if (my !== run) return; PFERR = e.message || String(e); renderPf(); paintExtra(); });
+  }
+  function renderUse(r) {
+    var box = $("wcUse"), bc = r.byCat || {}, keys = ["DEX", "DeFi", "Bridge", "NFT"], h = "";
+    keys.forEach(function (k) {
+      var m = r.mix && r.mix[k], list = bc[k] || [];
+      h += '<div class="d-card"><div class="d-card-h"><span class="t">' + k + (k === "DEX" ? " usage" : " contracts") + '</span><span class="d-src">' + (m ? m.interactions.toLocaleString("en-US") + " interactions, " + m.contracts + " contracts" : "none found") + "</span></div>";
+      h += list.length ? '<table class="d-table"><tr><th>Contract</th><th>Interactions</th></tr>' + list.map(function (t) { return '<tr><td><a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/address/' + t.address + '">' + esc(t.name || shortA(t.address)) + "</a></td><td>" + t.count.toLocaleString("en-US") + "</td></tr>"; }).join("") + "</table>" : '<div class="d-empty">Nothing found in this category.</div>';
+      h += "</div>";
+    });
+    box.innerHTML = h;
+  }
+
   /* ---------- flow ---------- */
   function setErr(msg) { var e = $("wcErr"); e.hidden = !msg; e.textContent = msg || ""; }
   function resetSections() {
     ["wcTl", "wcHr", "wcWd", "wcMo"].forEach(function (id) { $(id).innerHTML = '<div class="d-empty">Loading...</div>'; });
     ["wcStreaks", "wcPeaks"].forEach(function (id) { $(id).innerHTML = ""; });
     $("wcDiv").innerHTML = '<div class="d-empty">Waiting for the wallet data...</div>';
+    PF = null; PFERR = ""; $("wcExtra").innerHTML = ""; $("wcPf").innerHTML = '<div class="d-card d-empty">Waiting for the wallet data...</div>'; $("wcUse").innerHTML = '<div class="d-card d-empty">Waiting for the contract classification...</div>';
     $("wcWarn").hidden = true; $("wcNote").textContent = "";
     $("wcTiles").innerHTML = ["Total transactions", "Gas fees paid", "First transaction", "Total volume", "Unique contracts", "Active days", "ETH balance", "Last activity"].map(function (l) { return tile(l, "...", ""); }).join("");
   }
@@ -2325,7 +2405,7 @@ try {
     if (!d.analytics) { setErr("The data service is an older version. Deploy the latest worker.js in Cloudflare."); return; }
     st = { addr: addr, d: d };
     $("wcUpdated").textContent = shortA(addr) + " \u00b7 " + new Date().toLocaleTimeString([], { hour12: false });
-    drawStreaks(d); drawTimeline(); drawDist(d.analytics, d); paintTiles();
+    drawStreaks(d); drawTimeline(); drawDist(d.analytics, d); paintTiles(); loadPf(addr, my);
   }
   async function myAddress() {
     try { if (window.ethereum && window.ethereum.request) { var a = await window.ethereum.request({ method: "eth_accounts" }); if (a && a[0]) return a[0]; } } catch (e) {}
