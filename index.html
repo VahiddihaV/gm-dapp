@@ -2388,6 +2388,10 @@ try {
 
   function chart(title, series, color, fmt, zero) {
     var h = '<div class="d-card"><div class="d-card-h"><span class="t">' + esc(title) + "</span></div>";
+    if (rng === 1 && series && series.length >= 2) {
+      var l1 = series[series.length - 1], p1 = series[series.length - 2], dl = p1[1] ? (l1[1] / p1[1] - 1) * 100 : null;
+      return h + '<div class="d-val"><b style="font-size:26px">' + esc(fmt(l1[1])) + "</b> &middot; " + dstr(l1[0]) + '</div><div class="d-val">' + (dl === null ? "" : '<span class="' + (dl >= 0 ? "up" : "down") + '">' + pct(dl) + "</span> vs the day before (" + esc(fmt(p1[1])) + ")") + '</div><div class="d-empty">Pick 7D or more to see the chart.</div></div>';
+    }
     var pts = series ? series.slice(-Math.max(rng, 7)) : null;
     if (!pts || pts.length < 2) return h + '<div class="d-empty">Data source is unavailable right now.</div></div>';
     var W = 600, H = 180, pl = 50, pr = 8, pt = 10, pb = 22, n = pts.length, min = Infinity, max = -Infinity, i;
@@ -2458,15 +2462,26 @@ try {
         cols([chart("Revenue: fees paid by users (USD)", S.fees, "var(--d-a)", usd, true), chart("Onchain profit (USD)", S.profit, "var(--d-b)", usd, false)]);
       h += note("growthepie now calls this metric Revenue. It is the gas fees users paid, not the money the sequencer keeps. Profit is that revenue minus what Base pays to Ethereum.");
     } else {
+      var sh0 = d.smartHist, w0 = sh0 && sh0.win[rng], bt0 = (b && b.blockTime) || 2, bpd0 = 86400 / bt0;
+      h += sec("Smart wallets over the selected range", "estimated from samples saved by the data service");
+      if (!sh0 || !w0 || !w0.n || !w0.b) h += '<div class="d-card d-empty">History is still being collected. It builds up while the site is visited (and faster if the cron trigger is set). Check back later.</div>';
+      else {
+        var cover = Math.min(100, (100 * w0.b * bt0) / (Math.min(rng * 86400, (Date.now() - w0.since) / 1000 + 1))), s2 = function (x) { return w0.u ? (100 * x / w0.u).toFixed(1) + "%" : "-"; };
+        h += tiles([tile("Estimated UserOps per day", compact((w0.u / w0.b) * bpd0), "average over the last " + R), tile("Sponsored by a paymaster", s2(w0.sp), "of sampled UserOps"), tile("Failed UserOperations", s2(w0.f), "of sampled UserOps"),
+          tile("Samples used", String(w0.n), "cover about " + cover.toFixed(1) + "% of the time")]);
+        var dser = sh0.daily.map(function (r) { return [r[0], (r[2] / r[1]) * bpd0]; });
+        h += cols([chart("Estimated UserOps per day", dser, "var(--d-c)", compact, true)]);
+        h += note("These are estimates, not exact counts: short samples of blocks are scaled up to a full day. The more samples, the closer they get. History starts from the first sample saved, so long ranges show fewer days at first.");
+      }
       var sm = d.smart;
-      h += sec("Smart wallets", "source: ERC-4337 EntryPoint logs, live sample");
+      h += sec("Live sample", "source: ERC-4337 EntryPoint logs, latest blocks");
       if (!sm) h += '<div class="d-card d-empty">Could not read smart wallet activity: ' + esc((d.errors && d.errors.smart) || "no data") + "</div>";
       else {
         var mins = Math.round((sm.blocks * ((b && b.blockTime) || 2)) / 60 * 10) / 10, sh = function (x) { return sm.userOps ? (100 * x / sm.userOps).toFixed(1) + "%" : "-"; };
         h += tiles([tile("UserOperations in the sample", compact(sm.userOps), "last " + sm.blocks + " blocks, about " + mins + " min"), tile("Sponsored by a paymaster", sh(sm.sponsored), compact(sm.sponsored) + " UserOps"),
           tile("Failed UserOperations", sh(sm.failed), compact(sm.failed) + " UserOps"), tile("Unique smart accounts", compact(sm.senders), "in the sample"), tile("EntryPoint v0.7 share", sh(sm.v07), compact(sm.v07) + " v0.7, " + compact(sm.v06) + " v0.6")]);
       }
-      h += note("This is a live sample of the most recent blocks, not a daily total, so the range buttons do not change it. It counts UserOperationEvent logs from the two ERC-4337 EntryPoint contracts. Daily totals would need an indexer.");
+      h += note("The cards in this last section are the live sample and do not change with the range. They count UserOperationEvent logs from the two ERC-4337 EntryPoint contracts.");
     }
     return h;
   }
