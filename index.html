@@ -2369,11 +2369,23 @@ try {
       if (lp.length) h += '<div class="d-note">Liquidity position NFTs found: ' + lp.map(function (c) { return esc(c.name) + " (" + c.n + ")"; }).join(", ") + ". These usually mean open liquidity pool positions. Their value is not included above.</div>";
       h += "</div>";
     }
+    var er = p.errors || {}, ek = Object.keys(er);
+    if (ek.length) h += '<div class="d-err wc-warn" style="margin-top:10px">Some parts could not be read: ' + ek.map(function (k) { return esc(k + " (" + String(er[k]).slice(0, 80) + ")"); }).join("; ") + ". The page retries automatically a few times.</div>";
     box.innerHTML = h;
   }
-  function loadPf(addr, my) {
-    PF = null; PFERR = ""; renderPf();
-    getJson(API + "/portfolio?address=" + addr, 60000).then(function (p) { if (my !== run) return; PF = p; renderPf(); paintExtra(); }).catch(function (e) { if (my !== run) return; PFERR = e.message || String(e); renderPf(); paintExtra(); });
+  function loadPf(addr, my, att) {
+    att = att || 0;
+    if (!att) { PF = null; PFERR = ""; renderPf(); }
+    getJson(API + "/portfolio?address=" + addr, 60000).then(function (p) {
+      if (my !== run) return;
+      PF = p; PFERR = ""; renderPf(); paintExtra();
+      var er = p.errors || {};
+      if ((er.tokens || er.transfers || er.mints) && att < 3) setTimeout(function () { if (my === run) loadPf(addr, my, att + 1); }, 7000);
+    }).catch(function (e) {
+      if (my !== run) return;
+      if (att < 3) { setTimeout(function () { if (my === run) loadPf(addr, my, att + 1); }, 7000); if (!PF) { PFERR = ""; renderPf(); } return; }
+      PFERR = e.message || String(e); renderPf(); paintExtra();
+    });
   }
   function renderUse(r) {
     var box = $("wcUse"), bc = r.byCat || {}, keys = ["DEX", "DeFi", "Bridge", "NFT"], h = "";
