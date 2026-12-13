@@ -250,6 +250,20 @@ try {
   }
 
   .legacy-hidden { display: none !important; }
+
+  /* ===== Centered, smaller puzzle ===== */
+  .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: none; margin: 0 auto; gap: 12px; }
+  .stage.in-view { justify-content: flex-start; }
+  .pz-wrap { width: min(1000px, 100%); }
+  .stage.in-view .pz-wrap { width: 100%; max-width: 1400px; }
+  .stage > .wrap { position: fixed; top: 16px; right: 16px; zoom: 0.85; width: auto; max-width: none; margin: 0; z-index: 20; }
+  @media (min-width: 1100px) { .dash > .d-top:first-child, .wc-head { padding-right: 104px; } }
+  @media (max-width: 1099px) {
+    .stage { justify-content: flex-start; align-items: stretch; }
+    .stage > .wrap { position: static; order: -1; zoom: 1; width: 100%; margin: 0; }
+    .stage > .wrap .topbar { margin: 0; }
+    .pz-wrap { width: 100%; }
+  }
 </style>
 </head>
 <body>
@@ -499,8 +513,6 @@ try {
       </span>
     </button>
   </div>
-  <h1>GM on Base</h1>
-  <p class="sub">Say GM onchain</p>
 
   <div class="card center">
     <button id="connectBtn">Connect Wallet</button>
