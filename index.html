@@ -224,6 +224,31 @@ try {
   .wc-addr { color: var(--d-a); text-decoration: none; }
   .wc-addr:hover { text-decoration: underline; }
 
+  /* ===== Wallet header slots (GM and Deploy) ===== */
+  .wc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .wc-head .wc-title { font-size: 22px; margin: 0; color: var(--d-tx); text-align: center; flex: 0 1 auto; }
+  .wc-head .wc-chip { text-align: right; }
+  .wc-slot { flex: 1 1 250px; min-width: 0; }
+  .wc-slot .card { margin: 0; padding: 12px 14px; }
+  .wc-slot .card h2 { margin: 0 0 8px; font-size: 14px; }
+  .wc-slot button { font-size: 14px; padding: 9px 14px; }
+  .wc-head { align-items: flex-start; }
+  .wc-head .wc-title, .wc-head .wc-back, .wc-head .wc-chip { align-self: center; }
+  .wc-gm > .card { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; }
+  .wc-gm > .card > #account { margin: 0; font-size: 12px; }
+  .wc-slot .btn-row { margin: 0 !important; flex: 0 0 auto; }
+  .wc-slot .btn-row button { min-width: 0; flex: none; }
+  .wc-slot .stat { margin: 0 !important; display: flex; align-items: baseline; gap: 6px; }
+  .wc-gm > .card > #status { flex-basis: 100%; }
+  .wc-slot .num { font-size: 22px; }
+  .wc-slot #status, .wc-slot #deployMsg { font-size: 12px; min-height: 0; margin-top: 8px !important; }
+  .wc-slot .muted { margin: 8px 0 0; font-size: 12px; }
+  .wc-slot .label { font-size: 12px; }
+  @media (max-width: 1100px) {
+    .wc-head .wc-back { order: 1; } .wc-head .wc-chip { order: 2; margin-left: auto; } .wc-head .wc-title { order: 3; flex-basis: 100%; }
+    .wc-head .wc-gm { order: 4; flex-basis: 100%; } .wc-head .wc-dep { order: 5; flex-basis: 100%; }
+  }
+
   .legacy-hidden { display: none !important; }
 </style>
 </head>
@@ -232,7 +257,7 @@ try {
   <nav class="pz-menu" aria-label="Sections">
     <ol>
       <li data-i="0" tabindex="0"><span class="pz-n">1.</span> Dashboard</li>
-      <li data-i="1" tabindex="0"><span class="pz-n">2.</span> Wallet Checker</li>
+      <li data-i="1" tabindex="0"><span class="pz-n">2.</span> Wallet Analytics</li>
       <li data-i="2" tabindex="0"><span class="pz-n">3.</span> Network Analytics</li>
       <li data-i="3" tabindex="0"><span class="pz-n">4.</span> Token Analytics</li>
       <li data-i="4" tabindex="0"><span class="pz-n">5.</span> DeFi Analytics</li>
@@ -266,7 +291,7 @@ try {
         <path class="pz-edge" d="M327.0,0.0L655.0,0.0L655.0,141.0C655.0,156.0 652.0,165.0 639.0,165.0C627.0,165.0 625.0,139.0 607.0,139.0A45.0,45.0 0 0 0 607.0,229.0C625.0,229.0 627.0,203.0 639.0,203.0C652.0,203.0 655.0,212.0 655.0,227.0L655.0,368.0L534.0,368.0C519.0,368.0 510.0,371.0 510.0,384.0C510.0,396.0 536.0,398.0 536.0,416.0A45.0,45.0 0 0 1 446.0,416.0C446.0,398.0 472.0,396.0 472.0,384.0C472.0,371.0 463.0,368.0 448.0,368.0L327.0,368.0L327.0,227.0C327.0,212.0 330.0,203.0 343.0,203.0C355.0,203.0 357.0,229.0 375.0,229.0A45.0,45.0 0 0 0 375.0,139.0C357.0,139.0 355.0,165.0 343.0,165.0C330.0,165.0 327.0,156.0 327.0,141.0L327.0,0.0Z"/>
         <g class="pz-pend" style="--d:-0.45s;transform-origin:491px 0px">
           <g class="pz-dots"><circle cx="491" cy="5" r="4.6"/><circle cx="491" cy="45" r="4.6"/><circle cx="491" cy="85" r="4.6"/><circle cx="491" cy="125" r="4.6"/><circle cx="491" cy="165" r="4.6"/><circle cx="491" cy="205" r="4.6"/></g>
-          <g class="pz-words"><text x="491" y="262" text-anchor="middle" dominant-baseline="central">WALLET</text><text x="491" y="304" text-anchor="middle" dominant-baseline="central">CHECKER</text></g>
+          <g class="pz-words"><text x="491" y="262" text-anchor="middle" dominant-baseline="central">WALLET</text><text x="491" y="304" text-anchor="middle" dominant-baseline="central">ANALYTICS</text></g>
         </g>
       </svg>
     </div>
@@ -349,7 +374,7 @@ try {
       </svg>
     </div>
     <div class="pz-hit" data-i="0" style="clip-path:url(#pz-c1)" tabindex="0" role="button" aria-label="1. Dashboard"></div>
-    <div class="pz-hit" data-i="1" style="clip-path:url(#pz-c2)" tabindex="0" role="button" aria-label="2. Wallet Checker"></div>
+    <div class="pz-hit" data-i="1" style="clip-path:url(#pz-c2)" tabindex="0" role="button" aria-label="2. Wallet Analytics"></div>
     <div class="pz-hit" data-i="2" style="clip-path:url(#pz-c3)" tabindex="0" role="button" aria-label="3. Network Analytics"></div>
     <div class="pz-hit" data-i="3" style="clip-path:url(#pz-c4)" tabindex="0" role="button" aria-label="4. Token Analytics"></div>
     <div class="pz-hit" data-i="4" style="clip-path:url(#pz-c5)" tabindex="0" role="button" aria-label="5. DeFi Analytics"></div>
@@ -406,10 +431,12 @@ try {
     </section>
     <div class="pz-toast" id="pzToast" role="status"></div>
     <section class="dash wc" id="wc" hidden>
-      <div class="d-top">
-        <button type="button" class="d-btn" id="wcBack">&larr; Back to map</button>
-        <h1>Wallet Checker &middot; Base</h1>
-        <span class="d-src" id="wcUpdated"></span>
+      <div class="wc-head">
+        <button type="button" class="d-btn wc-back" id="wcBack">&larr; Back to map</button>
+        <div class="wc-slot wc-gm" id="wcGm"></div>
+        <h1 class="wc-title">Wallet Analytics &middot; Base</h1>
+        <div class="wc-slot wc-dep" id="wcDeploy"></div>
+        <span class="d-src wc-chip" id="wcUpdated"></span>
       </div>
       <div class="wc-form">
         <input id="wcInput" type="text" placeholder="Paste a wallet address (0x...)" autocomplete="off" spellcheck="false">
@@ -1765,7 +1792,7 @@ try {
   var hits = pz.querySelectorAll(".pz-hit");
   var items = document.querySelectorAll(".pz-menu li");
   var cap = document.getElementById("pzCaption");
-  var names = ["Dashboard", "Wallet Checker", "Network Analytics", "Token Analytics", "DeFi Analytics", "Leaderboards", "Builder Analytics", "NFT Analytics"];
+  var names = ["Dashboard", "Wallet Analytics", "Network Analytics", "Token Analytics", "DeFi Analytics", "Leaderboards", "Builder Analytics", "NFT Analytics"];
   var cur = -1;
   function openSection(k) { document.dispatchEvent(new CustomEvent("pz:open", { detail: k })); }
   function set(i) {
@@ -1808,7 +1835,7 @@ try {
   var cap = document.getElementById("pzCaption");
   var toast = document.getElementById("pzToast");
   var items = document.querySelectorAll(".pz-menu li");
-  var NAMES = ["Dashboard", "Wallet Checker", "Network Analytics", "Token Analytics", "DeFi Analytics", "Leaderboards", "Builder Analytics", "NFT Analytics"];
+  var NAMES = ["Dashboard", "Wallet Analytics", "Network Analytics", "Token Analytics", "DeFi Analytics", "Leaderboards", "Builder Analytics", "NFT Analytics"];
   var data = null, timer = 0, busy = false, shown = false, toastT = 0;
   var range = { tx: 30, daa: 30, tvl: 30, stable: 30 };
 
@@ -2651,6 +2678,16 @@ try {
   var rt = 0;
   $("naBack").addEventListener("click", function () { location.hash = "map"; });
   tabs();
+})();
+</script>
+<script>
+(function () {
+  function up(id) { var e = document.getElementById(id); return e ? e.closest(".card") : null; }
+  var gm = up("connectBtn"), dep = up("deployBtn"), link = document.getElementById("contractLink");
+  var sg = document.getElementById("wcGm"), sd = document.getElementById("wcDeploy");
+  if (gm && sg) sg.appendChild(gm);
+  if (dep && sd) sd.appendChild(dep);
+  if (link && link.parentNode && sg) sg.appendChild(link.parentNode);
 })();
 </script>
 </body>
