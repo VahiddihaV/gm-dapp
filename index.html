@@ -224,30 +224,28 @@ try {
   .wc-addr { color: var(--d-a); text-decoration: none; }
   .wc-addr:hover { text-decoration: underline; }
 
-  /* ===== Wallet header slots (GM and Deploy) ===== */
-  .wc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
-  .wc-head .wc-title { font-size: 22px; margin: 0; color: var(--d-tx); text-align: center; flex: 0 1 auto; }
-  .wc-head .wc-chip { text-align: right; }
-  .wc-slot { flex: 1 1 250px; min-width: 0; }
-  .wc-slot .card { margin: 0; padding: 12px 14px; }
-  .wc-slot .card h2 { margin: 0 0 8px; font-size: 14px; }
-  .wc-slot button { font-size: 14px; padding: 9px 14px; }
-  .wc-head { align-items: flex-start; }
-  .wc-head .wc-title, .wc-head .wc-back, .wc-head .wc-chip { align-self: center; }
-  .wc-gm > .card { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; }
-  .wc-gm > .card > #account { margin: 0; font-size: 12px; }
-  .wc-slot .btn-row { margin: 0 !important; flex: 0 0 auto; }
-  .wc-slot .btn-row button { min-width: 0; flex: none; }
+  /* ===== Wallet header and the GM / Deploy cards ===== */
+  .wc-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .wc-head .wc-title { font-size: 22px; margin: 0; color: var(--d-tx); flex: 1; text-align: center; }
+  .wc-head .wc-chip { text-align: right; min-width: 90px; }
+  .wc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; align-items: stretch; }
+  .wc-slot { display: flex; min-width: 0; }
+  .wc-slot > .card { flex: 1; margin: 0; padding: 14px 16px; text-align: left; }
+  .wc-slot .card h2 { margin: 0; font-size: 15px; color: var(--d-tx); flex-basis: 100%; }
+  .wc-slot button { font-size: 14px; padding: 9px 16px; }
+  .wc-slot .center { text-align: left; }
+  .wc-slot .btn-row { margin: 0 !important; flex: 0 0 auto; justify-content: flex-start; }
+  .wc-slot .btn-row button { flex: none; min-width: 0; }
   .wc-slot .stat { margin: 0 !important; display: flex; align-items: baseline; gap: 6px; }
-  .wc-gm > .card > #status { flex-basis: 100%; }
   .wc-slot .num { font-size: 22px; }
-  .wc-slot #status, .wc-slot #deployMsg { font-size: 12px; min-height: 0; margin-top: 8px !important; }
-  .wc-slot .muted { margin: 8px 0 0; font-size: 12px; }
   .wc-slot .label { font-size: 12px; }
-  @media (max-width: 1100px) {
-    .wc-head .wc-back { order: 1; } .wc-head .wc-chip { order: 2; margin-left: auto; } .wc-head .wc-title { order: 3; flex-basis: 100%; }
-    .wc-head .wc-gm { order: 4; flex-basis: 100%; } .wc-head .wc-dep { order: 5; flex-basis: 100%; }
-  }
+  .wc-slot #account { margin: 0; font-size: 13px; }
+  .wc-slot #status, .wc-slot #deployMsg { font-size: 12px; min-height: 0; margin: 0 !important; text-align: left; }
+  .wc-slot .muted { margin: 0; font-size: 12px; text-align: left; flex-basis: 100%; }
+  .wc-gm > .card { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; align-content: flex-start; }
+  .wc-gm > .card > #status { flex-basis: 100%; }
+  .wc-dep > .card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  @media (max-width: 900px) { .wc-pair { grid-template-columns: 1fr; } .wc-head .wc-title { flex-basis: 100%; order: 3; text-align: left; } .wc-head .wc-chip { margin-left: auto; } }
 
   .legacy-hidden { display: none !important; }
 
@@ -273,7 +271,7 @@ try {
   @media (prefers-reduced-motion: reduce) { .pz-tx { transition: none; } }
 
   /* ===== Token converter ===== */
-  .tk-conv { padding: 0; overflow: hidden; }
+  .tk-conv { padding: 0; overflow: hidden; max-width: 300px; }
   .tk-row { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
   .tk-low { border-top: 1px solid var(--d-bd); }
   .tk-conv input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--d-tx); font-size: 20px; font-weight: 600; padding: 4px 0; }
@@ -462,10 +460,12 @@ try {
     <section class="dash wc" id="wc" hidden>
       <div class="wc-head">
         <button type="button" class="d-btn wc-back" id="wcBack">&larr; Back to map</button>
-        <div class="wc-slot wc-gm" id="wcGm"></div>
         <h1 class="wc-title">Wallet Analytics &middot; Base</h1>
-        <div class="wc-slot wc-dep" id="wcDeploy"></div>
         <span class="d-src wc-chip" id="wcUpdated"></span>
+      </div>
+      <div class="wc-pair">
+        <div class="wc-slot wc-gm" id="wcGm"></div>
+        <div class="wc-slot wc-dep" id="wcDeploy"></div>
       </div>
       <div class="wc-form">
         <input id="wcInput" type="text" placeholder="Paste a wallet address (0x...)" autocomplete="off" spellcheck="false">
@@ -2729,9 +2729,12 @@ try {
   function up(id) { var e = document.getElementById(id); return e ? e.closest(".card") : null; }
   var gm = up("connectBtn"), dep = up("deployBtn"), link = document.getElementById("contractLink");
   var sg = document.getElementById("wcGm"), sd = document.getElementById("wcDeploy");
-  if (gm && sg) sg.appendChild(gm);
+  if (gm && sg) {
+    var gh = document.createElement("h2"); gh.textContent = "GM on Base"; gm.insertBefore(gh, gm.firstChild);
+    if (link && link.parentNode) gm.appendChild(link.parentNode);
+    sg.appendChild(gm);
+  }
   if (dep && sd) sd.appendChild(dep);
-  if (link && link.parentNode && sg) sg.appendChild(link.parentNode);
 })();
 </script>
 <script>
@@ -2906,8 +2909,8 @@ try {
     var h = '<div class="d-card" style="margin-top:10px"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + (t.image ? '<img src="' + esc(t.image) + '" alt="" width="40" height="40" style="border-radius:50%" referrerpolicy="no-referrer">' : "") +
       '<div><div style="font-size:18px;font-weight:700">' + esc(t.name || t.symbol) + ' <span class="d-src">' + esc(t.symbol) + '</span></div><div class="d-src"><a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/token/' + t.address + '">' + shortA(t.address) + "</a>" + badge + "</div></div></div></div>";
     h += sec("Overview", "source: " + (data.source === "coingecko" ? "CoinGecko" : "GeckoTerminal") + ", updated " + new Date(data.at).toLocaleTimeString([], { hour12: false }));
-    h += '<div class="d-tiles">' + [tile("Price", price(t.price)), tile("Change, " + (rng === 1 ? "24H" : rng + "D"), pct(chg), "from the chart below", pc(chg)), tile("Market cap", usd(t.mcap), t.mcap === null ? "not reported by any source, see FDV" : "source: " + t.mcapSource), tile("FDV", usd(t.fdv)), tile("Liquidity", usd(t.liq), "all pools"),
-      tile("Volume, 24h", usd(t.vol24)), tile("Holders", inf && inf.holders !== null ? compact(inf.holders) : "-"), tile("Total supply", t.supply === null ? "-" : compact(t.supply)), tile("Circulating supply", t.circ === null ? "-" : compact(t.circ), t.circ === null ? "not reported" : "CoinGecko")].join("") + "</div>";
+    h += '<div class="d-tiles">' + [tile("Price", price(t.price)), tile("Change, " + (rng === 1 ? "24H" : rng + "D"), pct(chg), "from the chart below", pc(chg)), tile("Market cap", usd(t.mcap), t.mcap === null ? "no price or supply available" : (/^estimate/.test(t.mcapSource) ? t.mcapSource : "source: " + t.mcapSource)), tile("FDV", usd(t.fdv)), tile("Liquidity", usd(t.liq), "all pools"),
+      tile("Volume, 24h", usd(t.vol24)), tile("Holders", inf && inf.holders !== null ? compact(inf.holders) : "-"), tile("Total supply", t.supply === null ? "-" : compact(t.supply)), tile("Circulating supply", t.circ === null ? "-" : compact(t.circ), t.circ === null ? "not reported" : (t.circSource || "CoinGecko"))].join("") + "</div>";
     h += sec((t.symbol || "Token") + " converter", "rates: CoinGecko");
     h += convHtml(t);
     h += sec("Price", "");
