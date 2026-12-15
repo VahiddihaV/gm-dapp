@@ -277,6 +277,13 @@ try {
   .tk-conv input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--d-tx); font-size: 20px; font-weight: 600; padding: 4px 0; }
   .tk-lab { font-size: 18px; font-weight: 700; color: var(--d-tx); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tk-conv select { border: 0; outline: 0; background: transparent; color: var(--d-mut); font-size: 17px; font-weight: 600; cursor: pointer; }
+
+  /* ===== Circulation treemap ===== */
+  .tk-tm { display: flex; gap: 4px; height: 220px; margin-top: 6px; }
+  .tk-big, .tk-sm { border-radius: 8px; color: #fff; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; min-width: 0; overflow: hidden; }
+  .tk-big { flex: 1.1; } .tk-big span { font-size: 22px; font-weight: 700; }
+  .tk-col { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .tk-sm { min-height: 30px; } .tk-sm span { font-size: 15px; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -520,13 +527,14 @@ try {
         <h1>Token Analytics &middot; Base</h1>
         <span class="d-src" id="tkUpdated"></span>
       </div>
+      <div class="d-top" id="tkTabs" style="justify-content:flex-start;gap:6px"></div>
       <div class="wc-form">
         <input id="tkInput" type="text" placeholder="Search a token: name, symbol or contract address (0x...)" autocomplete="off" spellcheck="false">
         <button type="button" class="d-btn on" id="tkGo">Search</button>
       </div>
       <div id="tkList"></div>
       <div class="d-err" id="tkErr" hidden></div>
-      <div id="tkBody"><div class="d-empty">Search for a token on Base to see its price, holders, liquidity and trading data.</div></div>
+      <div id="tkBody"><div class="d-empty">Loading...</div></div>
       <div class="d-note">Token data: CoinGecko (GeckoTerminal). Top holders: Blockscout. Powered by CoinGecko.</div>
     </section>
   </main>
@@ -2135,7 +2143,7 @@ try {
     timer = setInterval(function () { if (!document.hidden && shown) load(); }, POLL);
   }
   function showWallet() { hideViews(); enter(1); wcEl.hidden = false; }
-  function showTok() { hideViews(); enter(3); tkEl.hidden = false; }
+  function showTok() { hideViews(); enter(3); tkEl.hidden = false; document.dispatchEvent(new CustomEvent("tk:show")); }
   function showNet() { hideViews(); enter(2); naEl.hidden = false; document.dispatchEvent(new CustomEvent("na:show")); }
   function showMap() {
     hideViews(); pz.hidden = false; if (cap) cap.hidden = false;
@@ -2851,38 +2859,43 @@ try {
   function pct(n) { return n === null || n === undefined || !isFinite(n) ? "-" : (n >= 0 ? "+" : "") + n.toFixed(2) + "%"; }
   function pc(n) { return n === null || n === undefined || !isFinite(n) ? "" : n >= 0 ? "up" : "down"; }
   function shortA(a) { return a.slice(0, 6) + "..." + a.slice(-4); }
+  function dstr(t) { return new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
   function tile(l, v, s, c) { return '<div class="d-tile"><div class="l">' + esc(l) + '</div><div class="v ' + (c || "") + '">' + esc(v) + '</div><div class="s">' + esc(s || "") + "</div></div>"; }
   function sec(t, s) { return '<div class="d-sec"><h2>' + esc(t) + '</h2><span class="d-src">' + esc(s || "") + "</span></div>"; }
   function getJson(u, ms) {
     var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 30000);
     return fetch(u, { signal: c.signal, cache: "no-store" }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j && j.error ? j.error : "http " + r.status); return j; }); }).finally(function () { clearTimeout(t); });
   }
-  var data = null, rng = 30, seq = 0, uid = 0;
+  var ZERO = "0x0000000000000000000000000000000000000000", DEAD = "0x000000000000000000000000000000000000dead";
+  var view = "market", mk = null, data = null, tx = null, rng = 30, seq = 0, uid = 0, conv = { amt: "1", cur: "usd" };
   var PAL = ["#1753f2", "#0f9d8a", "#f5a524", "#94a3b8"];
+  var CATCOL = { "Wallets": "#1753f2", "Smart contracts": "#7c3aed", "DEX pools": "#16a34a", "Exchanges": "#db2777", "Burned": "#64748b", "Outside the top 50": "#94a3b8" };
 
-  function chart(pts) {
+  /* ---------- charts ---------- */
+  function chart(pts, fmt, bar) {
     if (!pts || pts.length < 2) return '<div class="d-empty">No chart data for this range.</div>';
-    var W = 600, H = 190, pl = 56, pr = 8, pt = 10, pb = 22, n = pts.length, i, min = Infinity, max = -Infinity;
+    var W = 600, H = 170, pl = 56, pr = 8, pt = 10, pb = 22, n = pts.length, i, min = Infinity, max = -Infinity;
     for (i = 0; i < n; i++) { if (pts[i][1] < min) min = pts[i][1]; if (pts[i][1] > max) max = pts[i][1]; }
-    var sp = max - min || max * 0.1 || 1, lo = min - sp * 0.1, hi = max + sp * 0.1;
-    var X = function (k) { return pl + (k / (n - 1)) * (W - pl - pr); }, Y = function (v) { return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); }, line = "", g = "", k;
-    for (k = 0; k < n; k++) line += (k ? "L" : "M") + X(k).toFixed(1) + "," + Y(pts[k][1]).toFixed(1);
-    for (k = 0; k < 4; k++) { var gv = lo + (hi - lo) * k / 3, gy = Y(gv); g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="var(--d-grid)"/><text x="' + (pl - 5) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end">' + esc(price(gv)) + "</text>"; }
-    var id = "tkg" + (uid++), col = pts[n - 1][1] >= pts[0][1] ? "var(--d-up)" : "var(--d-down)", fmt = function (t) { return new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
-    return '<div class="d-chart"><svg viewBox="0 0 ' + W + " " + H + '"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity="0.25"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>' + g +
-      '<path d="' + line + "L" + X(n - 1).toFixed(1) + "," + (H - pb) + "L" + X(0).toFixed(1) + "," + (H - pb) + 'Z" fill="url(#' + id + ')"/><path d="' + line + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round"/><text x="' + pl + '" y="' + (H - 6) + '">' + fmt(pts[0][0]) + '</text><text x="' + (W - pr) + '" y="' + (H - 6) + '" text-anchor="end">' + fmt(pts[n - 1][0]) + "</text></svg></div>";
+    if (bar) min = 0;
+    var sp = max - min || max * 0.1 || 1, lo = bar ? 0 : min - sp * 0.1, hi = max + sp * 0.1;
+    var X = function (k) { return pl + (k / (n - 1)) * (W - pl - pr); }, Y = function (v) { return pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb); }, g = "", k, body = "";
+    for (k = 0; k < 4; k++) { var gv = lo + (hi - lo) * k / 3, gy = Y(gv); g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="var(--d-grid)"/><text x="' + (pl - 5) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end">' + esc(fmt(gv)) + "</text>"; }
+    if (bar) {
+      var iw = (W - pl - pr) / n, bw = Math.max(1, iw * 0.78);
+      for (k = 0; k < n; k++) body += '<rect x="' + (pl + k * iw + (iw - bw) / 2).toFixed(1) + '" y="' + Y(pts[k][1]).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, H - pb - Y(pts[k][1])).toFixed(1) + '" rx="1.5" fill="var(--d-a)"/>';
+    } else {
+      var line = "";
+      for (k = 0; k < n; k++) line += (k ? "L" : "M") + X(k).toFixed(1) + "," + Y(pts[k][1]).toFixed(1);
+      var id = "tkg" + (uid++), col = pts[n - 1][1] >= pts[0][1] ? "var(--d-up)" : "var(--d-down)";
+      body = '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity="0.25"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs><path d="' + line + "L" + X(n - 1).toFixed(1) + "," + (H - pb) + "L" + X(0).toFixed(1) + "," + (H - pb) + 'Z" fill="url(#' + id + ')"/><path d="' + line + '" fill="none" stroke="' + col + '" stroke-width="2" stroke-linejoin="round"/>';
+    }
+    return '<div class="d-chart"><svg viewBox="0 0 ' + W + " " + H + '">' + g + body + '<text x="' + pl + '" y="' + (H - 6) + '">' + dstr(pts[0][0]) + '</text><text x="' + (W - pr) + '" y="' + (H - 6) + '" text-anchor="end">' + dstr(pts[n - 1][0]) + "</text></svg></div>";
   }
-  var conv = { amt: "1", cur: "usd" };
+  function donut(p) { var r = 26, c = 2 * Math.PI * r, f = Math.max(0, Math.min(100, p)) / 100 * c; return '<svg width="68" height="68" viewBox="0 0 68 68"><circle cx="34" cy="34" r="26" fill="none" stroke="var(--d-grid)" stroke-width="9"/><circle cx="34" cy="34" r="26" fill="none" stroke="var(--d-a)" stroke-width="9" stroke-dasharray="' + f.toFixed(1) + " " + c.toFixed(1) + '" transform="rotate(-90 34 34)"/></svg>'; }
+
+  /* ---------- converter ---------- */
   var CURS = [["usd", "USD"], ["eur", "EUR"], ["btc", "BTC"], ["eth", "ETH"], ["xau", "XAU"]];
-  function fmtN(n) {
-    if (n === null || n === undefined || !isFinite(n)) return "";
-    if (n === 0) return "0";
-    var a = Math.abs(n);
-    if (a >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-    var s = n.toPrecision(a >= 1 ? 6 : 6);
-    if (s.indexOf("e") >= 0) return n.toFixed(14).replace(/0+$/, "").replace(/\.$/, "");
-    return String(parseFloat(s));
-  }
+  function fmtN(n) { if (n === null || n === undefined || !isFinite(n)) return ""; if (n === 0) return "0"; var a = Math.abs(n); if (a >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 2 }); var s = n.toPrecision(6); if (s.indexOf("e") >= 0) return n.toFixed(14).replace(/0+$/, "").replace(/\.$/, ""); return String(parseFloat(s)); }
   function rate() { var fx = data && data.fx; return fx && fx[conv.cur] ? fx[conv.cur] : (conv.cur === "usd" ? 1 : null); }
   function num(s) { var v = parseFloat(String(s).replace(/,/g, "")); return isFinite(v) ? v : null; }
   function convHtml(t) {
@@ -2895,54 +2908,159 @@ try {
     var t = data && data.token; if (!t || !(t.price > 0)) return;
     var r = rate(); if (!r) return;
     if (from === "amt") { var a = num($("tkAmt").value); conv.amt = $("tkAmt").value; $("tkVal").value = a === null ? "" : fmtN(a * t.price * r); }
-    else { var v = num($("tkVal").value); var q = v === null ? null : v / (t.price * r); conv.amt = q === null ? "" : fmtN(q).replace(/,/g, ""); $("tkAmt").value = conv.amt; }
+    else { var v = num($("tkVal").value), q = v === null ? null : v / (t.price * r); conv.amt = q === null ? "" : fmtN(q).replace(/,/g, ""); $("tkAmt").value = conv.amt; }
   }
+
+  /* ---------- holder groups ---------- */
+  function groups(h50, pools) {
+    var ps = {}; (pools || []).forEach(function (p) { if (p.addr) ps[p.addr.toLowerCase()] = 1; });
+    var c = { "Wallets": 0, "Smart contracts": 0, "DEX pools": 0, "Exchanges": 0, "Burned": 0 }, sum = 0, whale = 0, tiers = [[">= 5%", 0, 0], ["1% to 5%", 0, 0], ["0.1% to 1%", 0, 0], ["under 0.1%", 0, 0]];
+    (h50 || []).forEach(function (x) {
+      var p = x.pct || 0, n = x.name || ""; sum += p;
+      if (x.a === ZERO || x.a === DEAD) c["Burned"] += p;
+      else if (ps[x.a] || /pool|pair|uniswap|aerodrome|pancake|sushi|slipstream/i.test(n)) c["DEX pools"] += p;
+      else if (/binance|coinbase|okx|bybit|kraken|kucoin|bitget|mexc|gate\.io|htx|crypto\.com/i.test(n)) c["Exchanges"] += p;
+      else if (x.contract) c["Smart contracts"] += p;
+      else { c["Wallets"] += p; if (p >= 1) whale += p; }
+      var ti = p >= 5 ? 0 : p >= 1 ? 1 : p >= 0.1 ? 2 : 3; tiers[ti][1]++; tiers[ti][2] += p;
+    });
+    c["Outside the top 50"] = Math.max(0, 100 - sum);
+    return { c: c, whale: whale, tiers: tiers };
+  }
+  function treemap(c) {
+    var list = Object.keys(c).filter(function (k) { return c[k] >= 0.3; }).sort(function (a, b) { return c[b] - c[a]; });
+    if (!list.length) return "";
+    var box = function (k, big) { return '<div class="' + (big ? "tk-big" : "tk-sm") + '" style="' + (big ? "" : "flex:" + Math.max(c[k], 3) + ";") + "background:" + (CATCOL[k] || "#64748b") + '"><b>' + esc(k) + "</b><span>" + c[k].toFixed(1) + "%</span></div>"; };
+    return '<div class="tk-tm">' + box(list[0], true) + '<div class="tk-col">' + list.slice(1).map(function (k) { return box(k, false); }).join("") + "</div></div>";
+  }
+
+  /* ---------- token page ---------- */
   function series() { if (!data) return null; if (rng === 1) return data.hour ? data.hour.slice(-24) : null; return data.day ? data.day.slice(-rng) : null; }
+  function chg(s, d) { return s && s.length > d && s[s.length - 1 - d][1] > 0 ? (s[s.length - 1][1] / s[s.length - 1 - d][1] - 1) * 100 : null; }
+  function vsum(n) { var d = data.day; return d && d.length >= n ? d.slice(-n).reduce(function (s, p) { return s + (p[2] || 0); }, 0) : null; }
+  function tokRows(list, kind) {
+    if (!list || !list.length) return '<div class="d-empty">Nothing to show right now.</div>';
+    var head = kind === "new" ? ["Token", "Age", "Liquidity", "24h vol", "FDV", "Note"] : ["Token", "Price", "24h", "24h vol", "Liquidity"];
+    var h = '<div class="d-scroll"><table class="d-table"><tr>' + head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr>";
+    list.forEach(function (r) {
+      var age = r.created ? Math.max(0, Math.floor((Date.now() - Date.parse(r.created)) / 60000)) : null, ageT = age === null ? "-" : age < 60 ? age + "m" : age < 1440 ? Math.floor(age / 60) + "h" : Math.floor(age / 1440) + "d";
+      var nm = '<a href="#token" class="wc-addr tk-pick" data-a="' + r.addr + '">' + esc(r.symbol) + '</a><span class="d-sub">' + esc(r.name || "") + (r.dex ? " &middot; " + esc(r.dex) : "") + "</span>";
+      var note = []; if (r.liq !== null && r.liq < 5000) note.push("very low liquidity"); if (age !== null && age < 60) note.push("brand new");
+      h += "<tr><td>" + nm + "</td>" + (kind === "new" ? "<td>" + ageT + "</td><td>" + usd(r.liq) + "</td><td>" + usd(r.vol24) + "</td><td>" + usd(r.fdv) + '</td><td class="' + (note.length ? "down" : "") + '">' + esc(note.join(", ") || "-") + "</td>" : "<td>" + price(r.price) + '</td><td class="' + pc(r.ch24) + '">' + pct(r.ch24) + "</td><td>" + usd(r.vol24) + "</td><td>" + usd(r.liq) + "</td>") + "</tr>";
+    });
+    return h + "</table></div>";
+  }
 
   function render() {
     if (!data) return;
-    var t = data.token, inf = data.info, pools = data.pools || [], er = data.errors || {}, s = series();
-    var chg = s && s.length > 1 ? (s[s.length - 1][1] / s[0][1] - 1) * 100 : null;
-    var badge = "";
-    if (inf && inf.honeypot === "yes") badge += '<span class="down"> &middot; Honeypot warning</span>';
-    if (inf && inf.gt !== null && inf.gt !== undefined) badge += " &middot; GeckoTerminal score " + inf.gt.toFixed(0) + "/100";
+    var t = data.token, inf = data.info, pools = data.pools || [], er = data.errors || {}, s = series(), h50 = data.top || [], hist = data.hist || [];
+    var badge = ""; if (inf && inf.honeypot === "yes") badge += '<span class="down"> &middot; Honeypot warning</span>'; if (inf && inf.gt !== null && inf.gt !== undefined) badge += " &middot; GeckoTerminal score " + inf.gt.toFixed(0) + "/100";
+    var c24 = data.hour && data.hour.length > 24 ? (data.hour[data.hour.length - 1][1] / data.hour[data.hour.length - 25][1] - 1) * 100 : null, c7 = chg(data.day, 7), c30 = chg(data.day, 30);
     var h = '<div class="d-card" style="margin-top:10px"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' + (t.image ? '<img src="' + esc(t.image) + '" alt="" width="40" height="40" style="border-radius:50%" referrerpolicy="no-referrer">' : "") +
       '<div><div style="font-size:18px;font-weight:700">' + esc(t.name || t.symbol) + ' <span class="d-src">' + esc(t.symbol) + '</span></div><div class="d-src"><a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/token/' + t.address + '">' + shortA(t.address) + "</a>" + badge + "</div></div></div></div>";
     h += sec("Overview", "source: " + (data.source === "coingecko" ? "CoinGecko" : "GeckoTerminal") + ", updated " + new Date(data.at).toLocaleTimeString([], { hour12: false }));
-    h += '<div class="d-tiles">' + [tile("Price", price(t.price)), tile("Change, " + (rng === 1 ? "24H" : rng + "D"), pct(chg), "from the chart below", pc(chg)), tile("Market cap", usd(t.mcap), t.mcap === null ? "no price or supply available" : (/^estimate/.test(t.mcapSource) ? t.mcapSource : "source: " + t.mcapSource)), tile("FDV", usd(t.fdv)), tile("Liquidity", usd(t.liq), "all pools"),
+    h += '<div class="d-tiles">' + [tile("Price", price(t.price)), tile("Change, 24H", pct(c24), "", pc(c24)), tile("Change, 7D", pct(c7), "", pc(c7)), tile("Change, 30D", pct(c30), "", pc(c30)),
+      tile("Market cap", usd(t.mcap), t.mcap === null ? "no price or supply available" : (/^estimate/.test(t.mcapSource) ? t.mcapSource : "source: " + t.mcapSource)), tile("FDV", usd(t.fdv)), tile("Liquidity", usd(t.liq), "all pools"),
       tile("Volume, 24h", usd(t.vol24)), tile("Holders", inf && inf.holders !== null ? compact(inf.holders) : "-"), tile("Total supply", t.supply === null ? "-" : compact(t.supply)), tile("Circulating supply", t.circ === null ? "-" : compact(t.circ), t.circ === null ? "not reported" : (t.circSource || "CoinGecko"))].join("") + "</div>";
-    h += sec((t.symbol || "Token") + " converter", "rates: CoinGecko");
-    h += convHtml(t);
-    h += sec("Price", "");
-    h += '<div class="d-card"><div class="d-card-h"><span class="t">Price (USD)</span><span class="rg" id="tkRg">' + [1, 7, 30, 90].map(function (d) { return '<button type="button" class="d-btn sm' + (rng === d ? " on" : "") + '" data-r="' + d + '">' + (d === 1 ? "24H" : d + "D") + "</button>"; }).join("") + "</span></div>" + (er.chart && !s ? '<div class="d-empty">Chart unavailable: ' + esc(er.chart) + "</div>" : chart(s)) + "</div>";
+    h += sec((t.symbol || "Token") + " converter", "rates: CoinGecko") + convHtml(t);
+    h += sec("Price and volume", "");
+    var rg = '<span class="rg" id="tkRg">' + [1, 7, 30, 90].map(function (d) { return '<button type="button" class="d-btn sm' + (rng === d ? " on" : "") + '" data-r="' + d + '">' + (d === 1 ? "24H" : d + "D") + "</button>"; }).join("") + "</span>";
+    h += '<div class="d-charts"><div class="d-card"><div class="d-card-h"><span class="t">Price (USD)</span>' + rg + "</div>" + (er.chart && !s ? '<div class="d-empty">Chart unavailable: ' + esc(er.chart) + "</div>" : chart(s, price)) + "</div>";
+    var vs = rng === 1 ? (data.hour ? data.hour.slice(-24).map(function (p) { return [p[0], p[2] || 0]; }) : null) : (data.day ? data.day.slice(-rng).map(function (p) { return [p[0], p[2] || 0]; }) : null);
+    h += '<div class="d-card"><div class="d-card-h"><span class="t">Trading volume (USD)</span></div>' + chart(vs, usd, true) + "</div></div>";
+    h += '<div class="d-tiles" style="margin-top:10px">' + [tile("Volume, 24h", usd(t.vol24)), tile("Volume, 7D", usd(vsum(7))), tile("Volume, 30D", usd(vsum(30))), tile("Volume, 90D", usd(vsum(90)))].join("") + "</div>";
+
     h += sec("Holders", "source: GeckoTerminal, Blockscout");
-    var d = inf && inf.dist;
+    var d = inf && inf.dist, g = groups(h50, pools), top10v = d && d.top10 !== null && t.supply && t.price ? d.top10 / 100 * t.supply * t.price : null;
+    var lvl = g.whale >= 30 ? "High" : g.whale >= 10 ? "Medium" : "Low";
+    h += '<div class="d-tiles">' + (d && d.top10 !== null ? '<div class="d-tile" style="display:flex;gap:10px;align-items:center">' + donut(d.top10) + '<div><div class="l">Top 10 holders</div><div class="v">' + d.top10.toFixed(1) + '%</div><div class="s">' + (top10v ? usd(top10v) + " of supply" : "") + "</div></div></div>" : tile("Top 10 holders", "-")) +
+      tile("Whale holdings", h50.length ? g.whale.toFixed(1) + "%" : "-", h50.length ? "wallets with 1% or more, level: " + lvl : "") + tile("Holders", inf && inf.holders !== null ? compact(inf.holders) : "-") + "</div>";
     if (d) {
       var seg = [["Top 10", d.top10], ["Next 20", d.r11], ["Next 20 after", d.r31], ["Everyone else", d.rest]];
-      h += '<div class="d-card"><div class="d-card-h"><span class="t">Share of the supply by holder group</span></div><div class="wc-bar">' + seg.map(function (x, i) { return '<span style="width:' + Math.max(0, x[1] || 0) + "%;background:" + PAL[i] + '" title="' + x[0] + '"></span>'; }).join("") + "</div>" +
-        '<table class="d-table"><tr><th>Group</th><th>Share</th></tr>' + seg.map(function (x, i) { return '<tr><td><span class="wc-dot" style="background:' + PAL[i] + '"></span>' + x[0] + "</td><td>" + (x[1] === null ? "-" : x[1].toFixed(1) + "%") + "</td></tr>"; }).join("") + '</table><div class="d-note">Based on the total supply; it includes exchanges, treasuries and liquidity pools.</div></div>';
-    } else h += '<div class="d-card d-empty">Holder distribution is not available for this token.' + (er.info ? " (" + esc(er.info) + ")" : "") + "</div>";
-    var top = data.top;
-    h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Top 10 holders</span></div>';
-    h += top && top.length ? '<table class="d-table"><tr><th>Address</th><th>Share</th></tr>' + top.map(function (x) { return '<tr><td><a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/address/' + x.a + '">' + esc(x.name || shortA(x.a)) + "</a>" + (x.contract ? ' <span class="d-sub">contract</span>' : "") + "</td><td" + (x.pct !== null && x.pct >= 1 ? ' class="down"' : "") + ">" + (x.pct === null ? "-" : x.pct.toFixed(2) + "%") + "</td></tr>"; }).join("") + '</table><div class="d-note">Red means a holder with 1% or more of the supply (a possible whale). Contracts are often pools or exchanges.</div>' : '<div class="d-empty">Top holders are unavailable right now' + (er.topHolders ? " (" + esc(er.topHolders) + ")" : "") + ".</div>";
-    h += "</div>";
+      h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Holder distribution</span></div><div class="wc-bar">' + seg.map(function (x, i) { return '<span style="width:' + Math.max(0, x[1] || 0) + "%;background:" + PAL[i] + '" title="' + x[0] + '"></span>'; }).join("") + "</div>" +
+        '<table class="d-table"><tr><th>Group</th><th>Share of supply</th></tr>' + seg.map(function (x, i) { return '<tr><td><span class="wc-dot" style="background:' + PAL[i] + '"></span>' + x[0] + "</td><td>" + (x[1] === null ? "-" : x[1].toFixed(1) + "%") + "</td></tr>"; }).join("") + "</table></div>";
+    } else h += '<div class="d-card d-empty" style="margin-top:10px">Holder distribution is not available for this token.' + (er.info ? " (" + esc(er.info) + ")" : "") + "</div>";
+    if (h50.length) {
+      h += '<div class="d-charts" style="margin-top:10px"><div class="d-card"><div class="d-card-h"><span class="t">Circulation distribution</span><span class="d-src">top 50 holders</span></div>' + treemap(g.c) + "</div>" +
+        '<div class="d-card"><div class="d-card-h"><span class="t">Holder size tiers</span><span class="d-src">top 50 holders only</span></div><table class="d-table"><tr><th>Holding</th><th>Holders</th><th>Share of supply</th></tr>' + g.tiers.map(function (x) { return "<tr><td>" + x[0] + "</td><td>" + x[1] + "</td><td>" + x[2].toFixed(2) + "%</td></tr>"; }).join("") + "</table></div></div>";
+      h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Top holders</span></div><div class="d-scroll"><table class="d-table"><tr><th>Address</th><th>Share</th></tr>' + h50.slice(0, 10).map(function (x) { return '<tr><td><a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/address/' + x.a + '">' + esc(x.name || shortA(x.a)) + "</a>" + (x.contract ? ' <span class="d-sub">contract</span>' : "") + "</td><td" + (x.pct !== null && x.pct >= 1 ? ' class="down"' : "") + ">" + (x.pct === null ? "-" : x.pct.toFixed(2) + "%") + "</td></tr>"; }).join("") + '</table></div><div class="d-note">Red means 1% or more of the supply. Groups are guessed from address names, so exchanges are only found when the explorer labels them. The whale level (High 30%+, Medium 10%+, otherwise Low) is my own rule of thumb.</div></div>';
+    } else h += '<div class="d-card d-empty" style="margin-top:10px">Top holders are unavailable right now' + (er.topHolders ? " (" + esc(er.topHolders) + ")" : "") + ".</div>";
+    var hh = hist.filter(function (r) { return r[1] !== null; }).map(function (r) { return [r[0], r[1]]; }), ll = hist.filter(function (r) { return r[2] !== null; }).map(function (r) { return [r[0], r[2]]; });
+    var gr = hh.length > 1 ? hh[hh.length - 1][1] - hh[0][1] : null;
+    h += '<div class="d-tiles" style="margin-top:10px">' + [tile("New holders (tracked)", gr === null ? "-" : (gr >= 0 ? "+" : "") + compact(gr), gr === null ? "tracking started, needs 2 days" : "since " + dstr(hh[0][0])), tile("Holder growth", gr === null || !hh[0][1] ? "-" : pct(gr / hh[0][1] * 100), "since the first record", pc(gr))].join("") + "</div>";
+    if (hh.length > 1) h += '<div class="d-charts" style="margin-top:10px"><div class="d-card"><div class="d-card-h"><span class="t">Holders over time</span></div>' + chart(hh, compact) + "</div></div>";
+    else h += '<div class="d-note">Holder growth and liquidity changes are recorded once a day from the first time this token is opened on the site, so the charts appear after the second day.</div>';
+
+    h += sec("Transfers", "source: Alchemy");
+    h += '<div id="tkTx"><div class="d-card d-empty">Loading transfers...</div></div>';
+
     h += sec("Trading and liquidity", "last 24 hours, source: GeckoTerminal");
     if (pools.length) {
-      var b = 0, sl = 0, bu = 0, su = 0; pools.forEach(function (p) { b += p.buys || 0; sl += p.sells || 0; bu += p.buyers || 0; su += p.sellers || 0; });
-      h += '<div class="d-tiles">' + [tile("Buys", compact(b), b + sl ? (100 * b / (b + sl)).toFixed(1) + "% of trades" : ""), tile("Sells", compact(sl)), tile("Unique buyers", compact(bu), "summed over pools"), tile("Unique sellers", compact(su), "summed over pools"), tile("Pools", String(pools.length), "listed on Base")].join("") + "</div>";
+      var b = 0, sl = 0, bu = 0, su = 0, dx = {}; pools.forEach(function (p) { b += p.buys || 0; sl += p.sells || 0; bu += p.buyers || 0; su += p.sellers || 0; var k = p.dex || "Other"; dx[k] = dx[k] || { n: 0, liq: 0 }; dx[k].n++; dx[k].liq += p.liq || 0; });
+      h += '<div class="d-tiles">' + [tile("Total liquidity", usd(t.liq)), tile("Trading pairs", String(pools.length), Object.keys(dx).length + " DEXs"), tile("Buys", compact(b), b + sl ? (100 * b / (b + sl)).toFixed(1) + "% of trades" : ""), tile("Sells", compact(sl)), tile("Unique buyers", compact(bu), "summed over pools"), tile("Unique sellers", compact(su), "summed over pools")].join("") + "</div>";
+      h += '<div class="d-charts" style="margin-top:10px"><div class="d-card"><div class="d-card-h"><span class="t">DEX listings</span></div><table class="d-table"><tr><th>DEX</th><th>Pools</th><th>Liquidity</th></tr>' + Object.keys(dx).sort(function (a, c) { return dx[c].liq - dx[a].liq; }).map(function (k) { return "<tr><td>" + esc(k) + "</td><td>" + dx[k].n + "</td><td>" + usd(dx[k].liq) + "</td></tr>"; }).join("") + "</table></div>" +
+        '<div class="d-card"><div class="d-card-h"><span class="t">Liquidity over time</span></div>' + (ll.length > 1 ? chart(ll, usd) : '<div class="d-empty">Appears after the second day of tracking.</div>') + "</div></div>";
       h += '<div class="d-card" style="margin-top:10px"><div class="d-scroll"><table class="d-table"><tr><th>Pair</th><th>DEX</th><th>Liquidity</th><th>Volume 24h</th><th>24h</th></tr>' + pools.map(function (p) { return "<tr><td>" + esc(p.name) + "</td><td>" + esc(p.dex || "-") + "</td><td>" + usd(p.liq) + "</td><td>" + usd(p.vol24) + '</td><td class="' + pc(p.ch24) + '">' + pct(p.ch24) + "</td></tr>"; }).join("") + "</table></div></div>";
     } else h += '<div class="d-card d-empty">No pools found' + (er.pools ? " (" + esc(er.pools) + ")" : "") + ".</div>";
+    h += '<div class="d-note">Not included because no free source has them: holders in profit or loss, average token profit, smart money profit and a score history.</div>';
     $("tkBody").innerHTML = h;
     $("tkUpdated").textContent = t.symbol + " \u00b7 " + new Date(data.at).toLocaleTimeString([], { hour12: false });
+    if (tx && tx.address === t.address) renderTx();
+  }
+
+  function renderTx() {
+    var box = $("tkTx"), p = data && data.token.price; if (!box || !tx) return;
+    if (tx.error) { box.innerHTML = '<div class="d-card d-empty">Transfers are unavailable: ' + esc(tx.error) + "</div>"; return; }
+    var cap = function (x) { return x ? compact(x.n) + (x.trunc ? "+" : "") : "-"; }, usdv = function (a) { return p ? usd(a * p) : "-"; };
+    var row = function (r) { return "<tr><td>" + shortA(r.from) + "</td><td>" + shortA(r.to) + "</td><td>" + compact(r.amt) + "</td><td>" + usdv(r.amt) + '</td><td><a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/tx/' + esc(r.hash) + '">tx</a></td></tr>'; };
+    var head = "<tr><th>From</th><th>To</th><th>Amount</th><th>Value</th><th></th></tr>";
+    box.innerHTML = '<div class="d-tiles">' + [tile("Transfers, 24H", cap(tx.c24)), tile("Transfers, 7D", cap(tx.c7)), tile("Transfers, 30D", cap(tx.c30)), tile("Daily transfer volume", usdv(tx.vol24), "last 24H" + (tx.c24 && tx.c24.trunc ? ", partial" : "")), tile("Unique senders", compact(tx.uniqS), "last 24H"), tile("Unique receivers", compact(tx.uniqR), "last 24H")].join("") + "</div>" +
+      '<div class="d-charts" style="margin-top:10px"><div class="d-card"><div class="d-card-h"><span class="t">Largest transfers, 24H</span></div><div class="d-scroll"><table class="d-table">' + head + (tx.largest.length ? tx.largest.map(row).join("") : '<tr><td colspan="5">none</td></tr>') + "</table></div></div>" +
+      '<div class="d-card"><div class="d-card-h"><span class="t">Latest transfers</span></div><div class="d-scroll"><table class="d-table">' + head + (tx.recent.length ? tx.recent.map(row).join("") : '<tr><td colspan="5">none</td></tr>') + "</table></div></div></div>" +
+      '<div class="d-note">A "+" means the count stopped at 3000 transfers for that period. Transfers include moves between wallets, to pools and to contracts, not only trades.</div>';
+  }
+
+  /* ---------- market and new tokens ---------- */
+  function renderMarket() {
+    var m = mk, b = $("tkBody");
+    if (!m) { b.innerHTML = '<div class="d-empty">Loading the market...</div>'; return; }
+    var h = sec("Market overview", "sources: DefiLlama, GeckoTerminal") + '<div class="d-tiles">' + [tile("DEX trading volume, 24h", m.dex ? usd(m.dex.v24) : "-", m.dex ? pct(m.dex.ch1d) + " vs the day before" : "", m.dex ? pc(m.dex.ch1d) : ""), tile("Top token by volume", m.top && m.top[0] ? m.top[0].symbol : "-", m.top && m.top[0] ? usd(m.top[0].vol24) + " in 24h" : ""), tile("Newest pool", m.fresh && m.fresh[0] ? m.fresh[0].symbol : "-", m.fresh && m.fresh[0] ? "liquidity " + usd(m.fresh[0].liq) : "")].join("") + "</div>";
+    h += sec("Top tokens by 24h volume", "majors such as WETH and USDC are hidden") + '<div class="d-card">' + tokRows(m.top, "top") + "</div>";
+    h += sec("Trending tokens", "GeckoTerminal ranking") + '<div class="d-card">' + tokRows(m.trending, "top") + "</div>";
+    h += '<div class="d-note">Total token market cap of the whole network is not shown: no free source covers every Base token. Volume is DEX trading volume.</div>';
+    b.innerHTML = h;
+  }
+  function renderNew() {
+    var b = $("tkBody");
+    if (!mk) { b.innerHTML = '<div class="d-empty">Loading new tokens...</div>'; return; }
+    b.innerHTML = sec("New tokens (new pools)", "source: GeckoTerminal") + '<div class="d-card">' + tokRows(mk.fresh, "new") + '</div><div class="d-note">New pools are not vetted and many are scams or honeypots. Very low liquidity and a brand-new pool are the biggest warning signs. Open a token to see its holders and honeypot check.</div>';
+  }
+  function loadMarket() {
+    if (mk && Date.now() - mk.at < 120000) return;
+    getJson(API + "/market", 40000).then(function (j) { mk = j; setErr(""); show(); }).catch(function (e) { if (view !== "token") { setErr("Market data is unavailable: " + (e.message || e)); } });
+  }
+
+  /* ---------- views, search, events ---------- */
+  var TABS = [["market", "Market"], ["token", "Token"], ["new", "New tokens"]];
+  function tabs() { $("tkTabs").innerHTML = TABS.map(function (t) { return '<button type="button" class="d-btn' + (t[0] === view ? " on" : "") + '" data-v="' + t[0] + '">' + t[1] + "</button>"; }).join(""); }
+  function show() {
+    tabs();
+    if (view === "market") renderMarket();
+    else if (view === "new") renderNew();
+    else if (data) render();
+    else $("tkBody").innerHTML = '<div class="d-empty">Search for a token on Base to see its price, holders, liquidity and trading data.</div>';
   }
   function setErr(m) { var e = $("tkErr"); e.hidden = !m; e.textContent = m || ""; }
   function loadToken(addr) {
-    var my = ++seq; setErr(""); $("tkList").innerHTML = ""; $("tkBody").innerHTML = '<div class="d-empty">Loading token data...</div>';
-    getJson(API + "/token?address=" + addr, 40000).then(function (j) { if (my !== seq) return; data = j; render(); }).catch(function (e) { if (my !== seq) return; $("tkBody").innerHTML = ""; setErr(e.message || String(e)); });
+    var my = ++seq; view = "token"; tabs(); setErr(""); $("tkList").innerHTML = ""; tx = null; $("tkBody").innerHTML = '<div class="d-empty">Loading token data...</div>';
+    getJson(API + "/token?address=" + addr, 40000).then(function (j) {
+      if (my !== seq) return; data = j; render();
+      getJson(API + "/token/transfers?address=" + addr, 60000).then(function (r) { if (my !== seq) return; r.address = addr; tx = r; renderTx(); }).catch(function (e) { if (my !== seq) return; tx = { address: addr, error: e.message || String(e) }; renderTx(); });
+    }).catch(function (e) { if (my !== seq) return; $("tkBody").innerHTML = ""; setErr(e.message || String(e)); });
   }
   function search() {
     var q = $("tkInput").value.trim(); if (!q) return;
-    var my = ++seq; setErr(""); $("tkList").innerHTML = ""; $("tkBody").innerHTML = '<div class="d-empty">Searching...</div>';
+    var my = ++seq; view = "token"; tabs(); setErr(""); $("tkList").innerHTML = ""; $("tkBody").innerHTML = '<div class="d-empty">Searching...</div>';
     getJson(API + "/token/search?q=" + encodeURIComponent(q), 30000).then(function (j) {
       if (my !== seq) return;
       if (j.address) { loadToken(j.address); return; }
@@ -2951,14 +3069,19 @@ try {
       $("tkList").innerHTML = '<div class="d-card" style="margin:10px 0"><table class="d-table"><tr><th>Token</th><th>Liquidity</th><th>Volume 24h</th></tr>' + j.results.map(function (r) { return '<tr><td><a href="#token" class="wc-addr tk-pick" data-a="' + r.address + '">' + esc(r.symbol) + '</a><span class="d-sub">' + esc(r.pair) + " &middot; " + shortA(r.address) + "</span></td><td>" + usd(r.liq) + "</td><td>" + usd(r.vol24) + "</td></tr>"; }).join("") + "</table></div>";
     }).catch(function (e) { if (my !== seq) return; $("tkBody").innerHTML = ""; setErr(e.message || String(e)); });
   }
-  $("tkList").addEventListener("click", function (e) { var a = e.target.closest(".tk-pick"); if (!a) return; e.preventDefault(); $("tkInput").value = a.getAttribute("data-a"); loadToken(a.getAttribute("data-a")); });
-  $("tkBody").addEventListener("click", function (e) { var b = e.target.closest("#tkRg button"); if (!b) return; rng = +b.getAttribute("data-r"); render(); });
+  tk.addEventListener("click", function (e) {
+    var a = e.target.closest(".tk-pick"); if (a) { e.preventDefault(); $("tkInput").value = a.getAttribute("data-a"); loadToken(a.getAttribute("data-a")); return; }
+    var v = e.target.closest("#tkTabs button"); if (v) { view = v.getAttribute("data-v"); setErr(""); $("tkList").innerHTML = ""; show(); if (view !== "token") loadMarket(); return; }
+    var r = e.target.closest("#tkRg button"); if (r) { rng = +r.getAttribute("data-r"); render(); }
+  });
   $("tkBody").addEventListener("input", function (e) { var id = e.target && e.target.id; if (id === "tkAmt") sync("amt"); else if (id === "tkVal") sync("val"); });
   $("tkBody").addEventListener("change", function (e) { if (e.target && e.target.id === "tkCur") { conv.cur = e.target.value; sync("amt"); } });
   $("tkGo").addEventListener("click", search);
   $("tkInput").addEventListener("keydown", function (e) { if (e.key === "Enter") search(); });
   $("tkBack").addEventListener("click", function () { location.hash = "map"; });
-  var rt = 0; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (data && !tk.hidden) render(); }, 150); });
+  document.addEventListener("tk:show", function () { show(); if (view !== "token") loadMarket(); });
+  var rt = 0; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (data && view === "token" && !tk.hidden) render(); }, 150); });
+  tabs();
 })();
 </script>
 </body>
