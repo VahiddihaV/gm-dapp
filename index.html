@@ -488,7 +488,7 @@ try {
         <div class="d-note" id="wcNote"></div>
         <div class="d-sec"><h2>Activity timeline</h2><span class="d-src">UTC &middot; successful outgoing transactions</span></div>
         <div class="d-card">
-          <div class="d-card-h"><span class="t">Transactions over time</span><span class="rg" id="wcRg"></span></div>
+          <div class="d-card-h"><span class="t">Transactions over time</span><span class="rg" id="wcGr"></span><span class="rg" id="wcRg"></span></div>
           <div class="d-val" id="wcTlVal"></div><div class="d-chart" id="wcTl"></div>
         </div>
         <div class="d-sec"><h2>Activity streaks</h2><span class="d-src">UTC days</span></div>
@@ -500,15 +500,29 @@ try {
           <div class="d-card"><div class="d-card-h"><span class="t">By calendar month</span></div><div class="d-val" id="wcMoVal">&nbsp;</div><div class="d-chart" id="wcMo"></div></div>
         </div>
         <div class="d-tiles" id="wcPeaks" style="margin-top:10px"></div>
+        <div id="wcTop" style="margin-top:10px"></div>
         <div class="d-sec"><h2>Contract diversity</h2><span class="d-src" id="wcDivSrc">source: Blockscout</span></div>
         <div class="d-card" id="wcDiv"><div class="d-empty">Waiting for the wallet data...</div></div>
         <div class="d-sec"><h2>DEX, DeFi, bridge and NFT contract usage</h2><span class="d-src">from the contract categories above</span></div>
         <div class="d-charts" id="wcUse"><div class="d-card d-empty">Waiting for the contract classification...</div></div>
+        <div class="d-sec"><h2>Wallet age and firsts</h2><span class="d-src">dates of the first events</span></div>
+        <div id="wcFirsts"></div>
+        <div class="d-sec"><h2>DEX usage</h2><span class="d-src">from the contract categories above</span></div>
+        <div id="wcDex"><div class="d-card d-empty">Waiting for the contract classification...</div></div>
+        <div class="d-sec"><h2>DeFi participation</h2><span class="d-src">from the contract categories above</span></div>
+        <div id="wcDefi"><div class="d-card d-empty">Waiting for the contract classification...</div></div>
+        <div class="d-sec"><h2>Bridge history</h2><span class="d-src">Blockscout and contract categories</span></div>
+        <div id="wcBridge"><div class="d-card d-empty">Waiting for the contract classification...</div></div>
         <div class="d-sec"><h2>More activity numbers</h2><span class="d-src">wallet data and token transfers</span></div>
         <div class="d-tiles" id="wcExtra"></div>
         <div class="d-sec"><h2>Portfolio</h2><span class="d-src">balances: Alchemy, prices: DefiLlama</span></div>
         <div id="wcPf"><div class="d-card d-empty">Waiting for the wallet data...</div></div>
-        <div class="d-note">Not included: DeFi lending, borrowing and liquidity positions (they need a paid positions API), historical portfolio value, bridge deposits into Base, and the activity heatmap (removed earlier). "Failed" is an estimate: the wallet nonce minus the successful transactions, so it also includes account upgrades. Wallet age rank only compares with wallets checked on this site. Only successful transactions sent by this wallet are counted, so failed transactions, incoming transfers, internal contract calls and smart account (UserOps) activity are not included. Times are in UTC and show when transactions happened, not when the owner was online. Contract categories come from simple keyword rules on the public contract name, token type and tags; they can be wrong or incomplete, and gaming contracts are not detected.</div>
+        <div class="d-sec"><h2>Behavioral profile</h2><span class="d-src">built from the numbers above with fixed rules</span></div>
+        <div id="wcProfile"><div class="d-card d-empty">Waiting for the contract classification...</div></div>
+        <div class="d-sec"><h2>Wallet comparison</h2><span class="d-src">two wallets side by side</span></div>
+        <div class="wc-form"><input id="wcCmpA" type="text" placeholder="Wallet A (0x...)" autocomplete="off" spellcheck="false"><input id="wcCmpB" type="text" placeholder="Wallet B (0x...)" autocomplete="off" spellcheck="false"><button type="button" class="d-btn on" id="wcCmpGo">Compare</button></div>
+        <div id="wcCmp"></div>
+        <div class="d-note">Not included: DeFi lending, borrowing and liquidity positions (they need a paid positions API), historical portfolio value, ERC-20 bridge deposits, and the activity heatmap (removed earlier). "Failed" is an estimate: the wallet nonce minus the successful transactions, so it also includes account upgrades. Wallet age rank only compares with wallets checked on this site. Only successful transactions sent by this wallet are counted, so failed transactions, incoming transfers, internal contract calls and smart account (UserOps) activity are not included. Times are in UTC and show when transactions happened, not when the owner was online. Contract categories come from simple keyword rules on the public contract name, token type and tags; they can be wrong or incomplete, and gaming contracts are found only by simple name keywords, so many are missed.</div>
       </div>
     </section>
     <section class="dash" id="na" hidden>
@@ -2212,8 +2226,8 @@ try {
   function msDate(ms) { return new Date(ms).toISOString().slice(0, 10); }
   function ymd(t) { return new Date(t).toISOString().slice(0, 10); }
   var DAY = 86400000;
-  var run = 0, st = null, tlRange = "90D";
-  var CAT_COLOR = { DEX: "#1753f2", DeFi: "#0f9d8a", NFT: "#e5484d", Bridge: "#f5a524", Token: "#7c5cf0", Governance: "#d946a8", Account: "#64748b", Other: "#94a3b8", Unverified: "#cbd5e1" };
+  var run = 0, st = null, tlRange = "90D", tlGran = "auto", CT = null, BI = null, BIERR = "";
+  var CAT_COLOR = { DEX: "#1753f2", DeFi: "#0f9d8a", NFT: "#e5484d", Bridge: "#f5a524", Token: "#7c5cf0", Governance: "#d946a8", Gaming: "#ea580c", Account: "#64748b", Other: "#94a3b8", Unverified: "#cbd5e1" };
 
   function tile(label, value, sub) { return '<div class="d-tile"><div class="l">' + esc(label) + '</div><div class="v">' + esc(value) + '</div><div class="s">' + esc(sub || "") + "</div></div>"; }
 
@@ -2259,15 +2273,21 @@ try {
 
   /* ---------- timeline ---------- */
   function timelineItems(a) {
-    var now = Date.now(), items = [], i;
-    if (tlRange === "7D" || tlRange === "30D" || tlRange === "90D") {
-      var days = parseInt(tlRange, 10), today = Date.parse(msDate(now) + "T00:00:00Z");
-      for (i = days - 1; i >= 0; i--) { var d = ymd(today - i * DAY), v = (a.heat && a.heat[d]) || 0; items.push({ v: v, label: MON[+d.slice(5, 7) - 1] + " " + (+d.slice(8)), tip: dstr(d) + ": " + v + " transactions" }); }
+    var now = Date.now(), items = [], i, g = tlGran, today = Date.parse(msDate(now) + "T00:00:00Z"), dailyWin = tlRange === "7D" || tlRange === "30D" || tlRange === "90D";
+    if (g === "W") {
+      var wk = a.weekly || {}, wkeys = Object.keys(wk).sort(), n = tlRange === "7D" ? 4 : tlRange === "30D" ? 5 : tlRange === "90D" ? 13 : tlRange === "1Y" ? 52 : 0;
+      var dow = (new Date(today).getUTCDay() + 6) % 7, cur = today - dow * DAY, start = n ? cur - (n - 1) * 7 * DAY : (wkeys.length ? Date.parse(wkeys[0] + "T00:00:00Z") : cur);
+      for (var t = start; t <= cur; t += 7 * DAY) { var k = ymd(t), v = wk[k] || 0; items.push({ v: v, label: MON[+k.slice(5, 7) - 1] + " " + (+k.slice(8)), tip: "Week of " + dstr(k) + ": " + v + " transactions" }); }
+      return { items: items, every: Math.max(1, Math.ceil(items.length / 8)) };
+    }
+    if (g !== "M" && (dailyWin || g === "D")) {
+      var days = dailyWin ? parseInt(tlRange, 10) : 365;
+      for (i = days - 1; i >= 0; i--) { var d = ymd(today - i * DAY), v2 = (a.heat && a.heat[d]) || 0; items.push({ v: v2, label: MON[+d.slice(5, 7) - 1] + " " + (+d.slice(8)), tip: dstr(d) + ": " + v2 + " transactions" }); }
       return { items: items, every: days <= 7 ? 1 : Math.ceil(days / 6) };
     }
     var map = {}; (a.monthly || []).forEach(function (m) { map[m[0]] = m[1]; });
     var nowM = msDate(now).slice(0, 7), first = (a.monthly && a.monthly.length) ? a.monthly[0][0] : nowM;
-    var count = tlRange === "1Y" ? 12 : 0, y = +nowM.slice(0, 4), m = +nowM.slice(5, 7), keys = [];
+    var count = g === "M" ? ({ "7D": 3, "30D": 3, "90D": 6, "1Y": 12, "ALL": 0 })[tlRange] : (tlRange === "1Y" ? 12 : 0), y = +nowM.slice(0, 4), m = +nowM.slice(5, 7), keys = [];
     for (;;) { keys.unshift(y + "-" + (m < 10 ? "0" : "") + m); m--; if (m === 0) { m = 12; y--; } if (count ? keys.length >= count : keys[0] <= first) break; if (keys.length > 120) break; }
     keys.forEach(function (k) { var v = map[k] || 0; items.push({ v: v, label: MON[+k.slice(5) - 1] + (k.slice(5) === "01" ? " " + k.slice(2, 4) : ""), tip: mstr(k) + ": " + v + " transactions" }); });
     return { items: items, every: Math.max(1, Math.ceil(items.length / 8)) };
@@ -2291,11 +2311,14 @@ try {
     bars("wcMo", "wcMoVal", mo.map(function (v, i) { return { v: v, label: MON[i], tip: MON[i] + " (all years): " + v + " transactions" }; }), "var(--d-c)", 2);
     var bh = argmax(a.hours), bw = argmax(order.map(function (k) { return a.wdays[k]; })), bm = argmax(mo);
     var first = d.firstAny || a.firstSent, days = first ? Math.max(1, Math.ceil((Date.now() - first) / DAY)) : null;
+    var pm = null, pw = null; (a.monthly || []).forEach(function (m) { if (!pm || m[1] > pm[1]) pm = m; }); Object.keys(a.weekly || {}).forEach(function (k) { if (!pw || a.weekly[k] > pw[1]) pw = [k, a.weekly[k]]; });
     $("wcPeaks").innerHTML = [
       tile("Most active hour", a.total ? (bh < 10 ? "0" : "") + bh + ":00 UTC" : "-", a.hours[bh] + " transactions"),
       tile("Most active weekday", a.total ? WDFULL[bw] : "-"),
       tile("Most active month", a.total && mo[bm] ? MON[bm] : "-", "across all years"),
-      tile("Avg transactions per day", days ? (a.total / days).toFixed(2) : "-", "since first activity")
+      tile("Avg transactions per day", days ? (a.total / days).toFixed(2) : "-", "since first activity"),
+      tile("Peak activity month", pm ? mstr(pm[0]) : "-", pm ? pm[1] + " transactions" : ""),
+      tile("Busiest week", pw ? "Week of " + dstr(pw[0]) : "-", pw ? pw[1] + " transactions" : "")
     ].join("");
   }
 
@@ -2333,8 +2356,10 @@ try {
       tile("Longest streak", a.longestStreak + " days", a.longestStreakEnd ? "ended " + dstr(a.longestStreakEnd) : ""),
       tile("Current streak", a.currentStreak + " days", "UTC days in a row"),
       tile("Most active day", a.mostActiveDay ? a.mostActiveDay.count + " tx" : "-", a.mostActiveDay ? dstr(a.mostActiveDay.date) : ""),
-      tile("Avg per active day", a.avgPerActiveDay ? a.avgPerActiveDay.toFixed(2) : "-", "transactions")
+      tile("Avg per active day", a.avgPerActiveDay ? a.avgPerActiveDay.toFixed(2) : "-", "transactions"),
+      tile("Days without activity", (function () { var f = d.firstAny || a.firstSent; return f ? String(Math.max(0, Math.ceil((Date.now() - f) / DAY) - a.activeDays)) : "-"; })(), "since the first activity")
     ].join("");
+    $("wcTop").innerHTML = a.topDays && a.topDays.length ? '<div class="d-card"><div class="d-card-h"><span class="t">Busiest days</span></div><table class="d-table"><tr><th>Date</th><th>Transactions</th></tr>' + a.topDays.map(function (r) { return "<tr><td>" + dstr(r[0]) + "</td><td>" + r[1] + "</td></tr>"; }).join("") + "</table></div>" : "";
   }
   function pipeDone() {
     var b = document.getElementById("scoreBtn"), g = otxt("sGas"), gh = otxt("sGasUsd");
@@ -2369,10 +2394,12 @@ try {
   function shortA(a) { return a.slice(0, 6) + "..." + a.slice(-4); }
   function renderMix(r, final) {
     var box = $("wcDiv");
-    if (!r.total) { box.innerHTML = '<div class="d-empty">No contract interactions found for this wallet.</div>'; return; }
+    CT = r;
+    if (!r.total) { box.innerHTML = '<div class="d-empty">No contract interactions found for this wallet.</div>'; renderExtras(); return; }
     var cats = Object.keys(r.mix).sort(function (x, y) { return r.mix[y].interactions - r.mix[x].interactions; });
     var sum = cats.reduce(function (s, c) { return s + r.mix[c].interactions; }, 0) || 1;
-    var h = '<div class="wc-prog">' + (final ? "Classified " + r.classified + " of " + r.total + " contracts" : "Classifying contracts: " + r.classified + " of " + r.total + "...") + " &middot; " + r.knownContracts + " of " + r.consTotal + " destination addresses are contracts</div>";
+    var mc = function (k) { return r.mix[k] ? r.mix[k].contracts : 0; };
+    var h = tl([tile("Unique contracts", String(r.knownContracts), "destination addresses that are contracts"), tile("Verified contracts", String(r.verified === undefined ? "-" : r.verified), "among the classified"), tile("DeFi contracts (incl. DEX)", String(mc("DeFi") + mc("DEX"))), tile("NFT contracts", String(mc("NFT"))), tile("Gaming contracts", String(mc("Gaming")), "name keywords only"), tile("Bridge contracts", String(mc("Bridge"))), tile("Governance contracts", String(mc("Governance"))), tile("Token contracts", String(mc("Token")))]) + '<div class="wc-prog" style="margin-top:10px">' + (final ? "Classified " + r.classified + " of " + r.total + " contracts" : "Classifying contracts: " + r.classified + " of " + r.total + "...") + " &middot; " + r.knownContracts + " of " + r.consTotal + " destination addresses are contracts</div>";
     h += '<div class="wc-bar">' + cats.map(function (c) { return '<span style="width:' + (r.mix[c].interactions / sum * 100).toFixed(2) + "%;background:" + (CAT_COLOR[c] || "#94a3b8") + '" title="' + esc(c) + '"></span>'; }).join("") + "</div>";
     h += '<table class="d-table"><tr><th>Category</th><th>Interactions</th><th>Share</th><th>Contracts</th></tr>';
     cats.forEach(function (c) { var m = r.mix[c]; h += '<tr><td><span class="wc-dot" style="background:' + (CAT_COLOR[c] || "#94a3b8") + '"></span>' + esc(c) + "</td><td>" + m.interactions.toLocaleString("en-US") + "</td><td>" + (m.interactions / sum * 100).toFixed(1) + "%</td><td>" + m.contracts + "</td></tr>"; });
@@ -2385,6 +2412,7 @@ try {
     h += '<div class="d-src" style="margin-top:8px">Shares use the classified contracts only (' + (r.totalInteractions ? Math.round(r.classifiedInteractions / r.totalInteractions * 100) : 0) + "% of contract interactions so far).</div>";
     box.innerHTML = h;
     renderUse(r);
+    renderExtras();
   }
   var clsN = 0;
   async function classify(addr, my) {
@@ -2471,7 +2499,7 @@ try {
     if (!att) { PF = null; PFERR = ""; renderPf(); }
     getJson(API + "/portfolio?address=" + addr, 60000).then(function (p) {
       if (my !== run) return;
-      PF = p; PFERR = ""; renderPf(); paintExtra();
+      PF = p; PFERR = ""; renderPf(); paintExtra(); renderExtras();
       var er = p.errors || {};
       if ((er.tokens || er.transfers || er.mints) && att < 3) setTimeout(function () { if (my === run) loadPf(addr, my, att + 1); }, 7000);
     }).catch(function (e) {
@@ -2491,6 +2519,168 @@ try {
     box.innerHTML = h;
   }
 
+  /* ---------- extra sections: timeline granularity, firsts, DEX, DeFi, bridge, profile, comparison ---------- */
+  function tl(a) { return '<div class="d-tiles">' + a.join("") + "</div>"; }
+  function dayStr(d) { return d === null || d === undefined ? "-" : dstr(new Date(d * DAY).toISOString().slice(0, 10)); }
+  function msStr(ms) { return ms ? dstr(msDate(ms)) : "-"; }
+  function donut(rows) {
+    var r = 44, c = 2 * Math.PI * r, off = 0, s = '<svg width="130" height="130" viewBox="0 0 120 120" style="flex:0 0 auto"><circle cx="60" cy="60" r="44" fill="none" stroke="var(--d-grid)" stroke-width="16"/>';
+    rows.forEach(function (x, k) { var len = Math.max(0, x[1]) / 100 * c; s += '<circle cx="60" cy="60" r="44" fill="none" stroke="' + PAL[k % PAL.length] + '" stroke-width="16" stroke-dasharray="' + len.toFixed(2) + " " + (c - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 60 60)"/>'; off += len; });
+    return s + "</svg>";
+  }
+  function renderFirsts() {
+    var box = $("wcFirsts"); if (!box || !st) return;
+    var d = st.d, a = d.analytics, first = d.firstAny || a.firstSent, days = first ? Math.floor((Date.now() - first) / DAY) : null, act = CT && CT.activity, p = PF && PF.firsts;
+    box.innerHTML = tl([
+      tile("First transaction", first ? dstr(msDate(first)) : "-"),
+      tile("Wallet age", days === null ? "-" : days.toLocaleString("en-US") + " days"),
+      tile("Days since first activity", days === null ? "-" : days.toLocaleString("en-US")),
+      tile("Total active days", String(a.activeDays || 0)),
+      tile("First contract interaction", act ? dayStr(act.Any.first) : "...", "any contract you sent a transaction to"),
+      tile("First token transfer", PF ? (p && p.tokenTransfer ? msStr(p.tokenTransfer) : "-") : "...", "ERC-20, in or out"),
+      tile("First NFT mint", PF ? (p && p.nftMint ? msStr(p.nftMint) : "-") : "...", p && p.nftChecked ? "checked the first " + p.nftChecked + " NFT transfers" : ""),
+      tile("First DeFi interaction", act ? dayStr(act.DeFiAll.first) : "...", CT && !CT.done ? "classification still running" : "DEX or DeFi contract")
+    ]);
+  }
+  function renderDex() {
+    var box = $("wcDex"); if (!box || !st) return;
+    if (!CT) { box.innerHTML = '<div class="d-card d-empty">Waiting for the contract classification...</div>'; return; }
+    var x = CT.activity.DEX, sh = CT.dexShare || [], tot = sh.reduce(function (s, r) { return s + r.n; }, 0);
+    var rows = sh.slice(0, 6).map(function (r) { return [r.name, tot ? 100 * r.n / tot : 0, r.n]; }), rest = sh.slice(6).reduce(function (s, r) { return s + r.n; }, 0);
+    if (rest > 0) rows.push(["Other", tot ? 100 * rest / tot : 0, rest]);
+    var h = tl([tile("DEX transactions", compact(x.interactions), "sent to DEX contracts, close to the swap count"), tile("DEX contracts used", String(x.contracts)), tile("Most used DEX", sh[0] ? sh[0].name : "-", sh[0] && tot ? (100 * sh[0].n / tot).toFixed(1) + "% of DEX transactions" : ""),
+      tile("Days with DEX activity", String(x.days)), tile("First DEX activity", dayStr(x.first)), tile("Last DEX activity", dayStr(x.last))]);
+    if (rows.length) h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Share of each DEX (by number of transactions)</span></div><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">' + donut(rows) + '<div style="flex:1;min-width:220px"><table class="d-table"><tr><th>DEX</th><th>Transactions</th><th>Share</th></tr>' + rows.map(function (r, k) { return '<tr><td><span class="wc-dot" style="background:' + PAL[k % PAL.length] + '"></span>' + esc(r[0]) + "</td><td>" + r[2].toLocaleString("en-US") + "</td><td>" + r[1].toFixed(1) + "%</td></tr>"; }).join("") + "</table></div></div></div>";
+    h += '<div class="d-note">Shares are by number of transactions, not by volume (the two can differ a lot). A transaction to a DEX router or aggregator is counted as one DEX transaction. Swap volume, trading pairs and average trade size need swap events and are not included' + (CT.done ? "." : ", and the classification is still running, so the numbers can grow.") + "</div>";
+    box.innerHTML = h;
+  }
+  function renderDefi() {
+    var box = $("wcDefi"); if (!box || !st) return;
+    if (!CT) { box.innerHTML = '<div class="d-card d-empty">Waiting for the contract classification...</div>'; return; }
+    var x = CT.activity.DeFiAll, subs = CT.defiSub || {}, lp = 0;
+    ((PF && PF.nft && PF.nft.top) || []).forEach(function (c) { if (/position|liquidity|slipstream|nonfungible/i.test(c.name)) lp += c.n; });
+    var h = tl([tile("DeFi and DEX transactions", compact(x.interactions)), tile("Contracts used", String(x.contracts)), tile("Protocols used (approx.)", String(CT.protoCount), "counted by the first word of the contract name"), tile("First DeFi interaction", dayStr(x.first)), tile("Days with DeFi activity", String(x.days), "last: " + dayStr(x.last)), tile("Liquidity position NFTs", PF ? String(lp) : "...", "open pool positions, if any")]);
+    var keys = Object.keys(subs).sort(function (a, b) { return subs[b].interactions - subs[a].interactions; }), dx = CT.activity.DEX;
+    var trs = (dx.interactions ? '<tr><td>DEX trading</td><td>' + dx.interactions.toLocaleString("en-US") + "</td><td>" + dx.contracts + "</td></tr>" : "") + keys.map(function (k) { return "<tr><td>" + esc(k) + "</td><td>" + subs[k].interactions.toLocaleString("en-US") + "</td><td>" + subs[k].contracts + "</td></tr>"; }).join("");
+    if (trs) h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Type of participation</span></div><table class="d-table"><tr><th>Type</th><th>Transactions</th><th>Contracts</th></tr>' + trs + "</table></div>";
+    h += '<div class="d-note">The type (lending, staking, liquidity, perpetuals) is guessed from keywords in the contract name, so it can be wrong or end up in Other DeFi. A single transaction to a protocol does not prove a deposit or a loan. Deposited amounts and open positions are not included, because they need position data from a paid API.</div>';
+    box.innerHTML = h;
+  }
+  function renderBridge() {
+    var box = $("wcBridge"); if (!box || !st) return;
+    if (!CT) { box.innerHTML = '<div class="d-card d-empty">Waiting for the contract classification...</div>'; return; }
+    var o = CT.activity.Bridge, price = st.d.price || 0, bi = BI, inEth = bi ? bi.eth : null, outEth = o.eth;
+    var firsts = [o.first === null ? null : o.first * DAY, bi && bi.first ? bi.first : null].filter(function (x) { return x; }), lasts = [o.last === null ? null : o.last * DAY, bi && bi.last ? bi.last : null].filter(function (x) { return x; });
+    var usdv = price && inEth !== null ? "~" + usd((inEth + outEth) * price) : "-";
+    var h = tl([
+      tile("Bridge in (official bridge)", bi ? String(bi.count) : (BIERR ? "n/a" : "..."), BIERR ? "unavailable: " + BIERR.slice(0, 60) : "ETH deposits from Ethereum"),
+      tile("Bridge out (sent to bridge contracts)", String(o.interactions), o.contracts + " bridge contracts"),
+      tile("ETH bridged in", inEth === null ? "-" : inEth.toFixed(4) + " ETH", inEth !== null && price ? "~" + usd(inEth * price) : ""),
+      tile("ETH sent to bridges", outEth.toFixed(4) + " ETH", price ? "~" + usd(outEth * price) : ""),
+      tile("Total value moved", usdv, "ETH in + out at today's price"),
+      tile("Source network", bi && bi.count ? "Ethereum" : "-", "official bridge deposits only"),
+      tile("Destination network", "Not detected", "needs transaction decoding"),
+      tile("Bridge protocols used", CT.bridgeNames && CT.bridgeNames.length ? String(CT.bridgeNames.length) : "0", (CT.bridgeNames || []).join(", ")),
+      tile("First bridge activity", firsts.length ? msStr(Math.min.apply(null, firsts)) : "-"),
+      tile("Last bridge activity", lasts.length ? msStr(Math.max.apply(null, lasts)) : "-")
+    ]);
+    h += '<div class="d-note">Bridge in counts only ETH that the official Base bridge paid out to this wallet (from Blockscout internal transactions); ERC-20 deposits and deposits through other bridges are not seen. Bridge out is every transaction this wallet sent to a contract classified as a bridge, so it can include approvals or messages, and the ETH shown is the value attached to those transactions. USD values use today\'s ETH price, not the price at the time.' + (bi && bi.truncated ? " Very old internal transactions were not read." : "") + "</div>";
+    box.innerHTML = h;
+  }
+  function renderProfile() {
+    var box = $("wcProfile"); if (!box || !st) return;
+    if (!CT) { box.innerHTML = '<div class="d-card d-empty">Waiting for the contract classification...</div>'; return; }
+    var d = st.d, a = d.analytics, act = CT.activity, first = d.firstAny || a.firstSent, days = first ? Math.floor((Date.now() - first) / DAY) : 0, months = Math.max(1, Math.ceil(days / 30.4));
+    var total = d.count || 0, uniq = d.contracts || 0, defi = act.DeFiAll.interactions, dexTx = act.DEX.interactions, nftTx = act.NFT.interactions + (PF && PF.nftMints ? PF.nftMints.n : 0), nftHold = PF && PF.nft ? PF.nft.total : 0;
+    var cons = Math.min(1, (a.activeMonths || 0) / months), perDay = a.avgPerActiveDay || 0;
+    var lv = function (v, hi, mid) { return v >= hi ? "High" : v >= mid ? "Medium" : "Low"; };
+    var levels = [["Transaction activity", lv(total, 500, 100), compact(total) + " transactions"], ["Contract diversity", lv(uniq, 50, 15), uniq + " unique contracts"], ["DeFi participation", lv(defi, 100, 20), compact(defi) + " DeFi and DEX transactions"], ["NFT activity", lv(nftTx, 30, 5), compact(nftTx) + " NFT transactions and mints"], ["Activity consistency", lv(cons, 0.6, 0.3), (a.activeMonths || 0) + " active months of " + months]];
+    var early = first !== null && first < Date.parse("2024-02-09T00:00:00Z");
+    var tags = [
+      ["Early Adopter", early, "first activity before 2024-02-09 (6 months after the Base launch)", first ? dstr(msDate(first)) : "-"],
+      ["Active DeFi User", defi >= 20 && act.DeFiAll.contracts >= 3, "20+ DeFi/DEX transactions on 3+ contracts", compact(defi) + " tx, " + act.DeFiAll.contracts + " contracts"],
+      ["NFT Collector", nftHold >= 5 || nftTx >= 5, "5+ NFTs held, or 5+ NFT transactions and mints", nftHold + " held, " + nftTx + " tx"],
+      ["Frequent Trader", dexTx >= 50, "50+ DEX transactions", compact(dexTx)],
+      ["Multi-Protocol User", CT.protoCount >= 8, "8+ different DeFi/DEX protocols", String(CT.protoCount)],
+      ["Long-Term Participant", days >= 365 && (a.activeMonths || 0) >= 6, "age of 1+ year and 6+ active months", days + " days, " + (a.activeMonths || 0) + " months"],
+      ["Occasional User", (a.activeDays || 0) < 20 && total < 50, "fewer than 20 active days and 50 transactions", (a.activeDays || 0) + " days, " + total + " tx"],
+      ["High-Frequency Wallet", perDay >= 20 || total >= 2000, "20+ transactions per active day, or 2000+ in total", perDay.toFixed(1) + " per day, " + compact(total) + " total"]
+    ];
+    var order = ["Active DeFi User", "Frequent Trader", "NFT Collector", "Multi-Protocol User", "Early Adopter", "Long-Term Participant", "High-Frequency Wallet", "Occasional User"], primary = "Casual User";
+    for (var k = 0; k < order.length; k++) { var t = tags.filter(function (x) { return x[0] === order[k]; })[0]; if (t && t[1]) { primary = order[k]; break; } }
+    var on = tags.filter(function (x) { return x[1]; }).map(function (x) { return x[0]; });
+    var h = '<div class="d-card"><div class="d-card-h"><span class="t">Behavioral profile</span><span class="d-src">' + (CT.done ? "" : "classification still running, may change") + '</span></div><div style="font-size:22px;font-weight:700;margin:4px 0 8px">' + esc(primary) + "</div>" +
+      '<div style="margin-bottom:8px">' + (on.length ? on.map(function (n) { return '<span class="d-btn sm on" style="margin:0 6px 6px 0;cursor:default">' + esc(n) + "</span>"; }).join("") : '<span class="d-src">no tag matched</span>') + "</div></div>";
+    h += '<div class="d-tiles" style="margin-top:10px">' + levels.map(function (l) { return tile(l[0], l[1], l[2], l[1] === "High" ? "up" : l[1] === "Low" ? "down" : ""); }).join("") + "</div>";
+    h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">How each tag is decided</span></div><table class="d-table"><tr><th>Tag</th><th>Rule</th><th>This wallet</th><th></th></tr>' + tags.map(function (x) { return "<tr><td>" + esc(x[0]) + "</td><td>" + esc(x[2]) + "</td><td>" + esc(x[3]) + '</td><td class="' + (x[1] ? "up" : "") + '">' + (x[1] ? "yes" : "no") + "</td></tr>"; }).join("") + "</table></div>";
+    h += '<div class="d-note">These labels are my own simple rules, shown in the table so you can check them. They describe visible transactions only and are not a judgement of the owner or a prediction of anything. The levels use fixed thresholds (for example High transaction activity means 500+ transactions).</div>';
+    box.innerHTML = h;
+  }
+  function renderExtras() { renderFirsts(); renderDex(); renderDefi(); renderBridge(); renderProfile(); }
+  function loadBridge(addr, my) {
+    BI = null; BIERR = "";
+    getJson(API + "/bridge?address=" + addr, 45000).then(function (j) { if (my !== run) return; BI = j; renderBridge(); renderProfile(); }).catch(function (e) { if (my !== run) return; BIERR = e.message || String(e); renderBridge(); });
+  }
+  function buildGran() {
+    var box = $("wcGr"); if (!box) return;
+    box.innerHTML = [["auto", "Auto"], ["D", "Day"], ["W", "Week"], ["M", "Month"]].map(function (r) { return '<button type="button" class="d-btn sm' + (r[0] === tlGran ? " on" : "") + '" data-g="' + r[0] + '">' + r[1] + "</button>"; }).join("");
+    box.addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; tlGran = b.getAttribute("data-g"); Array.prototype.forEach.call(box.children, function (c) { c.classList.toggle("on", c === b); }); drawTimeline(); });
+  }
+  buildGran();
+
+  /* ----- comparison ----- */
+  function cmpLoad(addr) {
+    if (st && st.addr === addr && CT && PF) return Promise.resolve({ addr: addr, d: st.d, ct: CT, pf: PF });
+    return getJson(API + "/score?address=" + addr + "&light=1", 90000).then(async function (d) {
+      var ct = null, k;
+      for (k = 0; k < 12; k++) { ct = await getJson(API + "/contracts?address=" + addr, 60000); if (ct.done || !ct.total) break; await sleep(250); }
+      var pf = null; try { pf = await getJson(API + "/portfolio?address=" + addr, 60000); } catch (e) {}
+      return { addr: addr, d: d, ct: ct, pf: pf };
+    });
+  }
+  function cmpMetrics(x) {
+    var d = x.d, a = d.analytics || {}, ct = x.ct || {}, pf = x.pf || {}, mix = ct.mix || {}, act = ct.activity || {};
+    var first = d.firstAny || a.firstSent, heat = a.heat || {}, now = Date.parse(msDate(Date.now()) + "T00:00:00Z"), c30 = 0, p30 = 0;
+    Object.keys(heat).forEach(function (k) { var ago = (now - Date.parse(k + "T00:00:00Z")) / DAY; if (ago < 30) c30 += heat[k]; else if (ago < 60) p30 += heat[k]; });
+    var mc = function (k) { return mix[k] ? mix[k].contracts : 0; }, price = d.price || 0, eth = d.info === false ? 0 : Number(d.balWei) / 1e18;
+    return { tx: d.count, age: first ? Math.floor((Date.now() - first) / DAY) : null, active: a.activeDays || 0, streak: a.longestStreak || 0, months: a.activeMonths || 0, uniq: d.contracts, verified: ct.verified, defic: mc("DeFi") + mc("DEX"), nftc: mc("NFT"), bridgec: mc("Bridge"),
+      dex: act.DEX ? act.DEX.interactions : null, defi: act.DeFiAll ? act.DeFiAll.interactions : null, mints: pf.nftMints ? pf.nftMints.n : null, nfts: pf.nft ? pf.nft.total : null, tokt: pf.tokenTransfers ? pf.tokenTransfers.n : null,
+      c30: c30, p30: p30, growth: p30 > 0 ? (c30 / p30 - 1) * 100 : null, port: eth * price + (pf.tokensUsd || 0), first: first, monthly: a.monthly || [] };
+  }
+  function cmpBars(A, B) {
+    var keys = [], y = +msDate(Date.now()).slice(0, 4), m = +msDate(Date.now()).slice(5, 7), k;
+    for (k = 0; k < 12; k++) { keys.unshift(y + "-" + (m < 10 ? "0" : "") + m); m--; if (m === 0) { m = 12; y--; } }
+    var ma = {}, mb = {}; A.monthly.forEach(function (r) { ma[r[0]] = r[1]; }); B.monthly.forEach(function (r) { mb[r[0]] = r[1]; });
+    var mx = 1; keys.forEach(function (q) { mx = Math.max(mx, ma[q] || 0, mb[q] || 0); });
+    var W = 600, H = 170, pl = 38, pb = 22, pt = 8, iw = (W - pl - 6) / 12, bw = iw * 0.4, s = "";
+    keys.forEach(function (q, i) { var x = pl + i * iw, ha = (ma[q] || 0) / mx * (H - pt - pb), hb = (mb[q] || 0) / mx * (H - pt - pb);
+      s += '<rect x="' + (x + iw * 0.08).toFixed(1) + '" y="' + (H - pb - ha).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + ha.toFixed(1) + '" fill="var(--d-a)"/><rect x="' + (x + iw * 0.08 + bw).toFixed(1) + '" y="' + (H - pb - hb).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hb.toFixed(1) + '" fill="var(--d-b)"/><text x="' + (x + iw / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + MON[+q.slice(5) - 1] + "</text>"; });
+    return '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Monthly transactions, last 12 months</span><span class="d-src"><span class="wc-dot" style="background:var(--d-a)"></span>A <span class="wc-dot" style="background:var(--d-b)"></span>B</span></div><div class="d-chart"><svg viewBox="0 0 ' + W + " " + H + '"><text x="' + (pl - 4) + '" y="' + (pt + 8) + '" text-anchor="end">' + compact(mx) + '</text><line x1="' + pl + '" x2="' + (W - 6) + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" stroke="var(--d-grid)"/>' + s + "</svg></div></div>";
+  }
+  function cmpRender(xa, xb) {
+    var A = cmpMetrics(xa), B = cmpMetrics(xb);
+    var rows = [["Total transactions", "tx", compact], ["Wallet age (days)", "age", compact], ["Active days", "active", compact], ["Longest streak (days)", "streak", compact], ["Active months", "months", compact], ["Unique contracts", "uniq", compact], ["Verified contracts", "verified", compact], ["DeFi and DEX contracts", "defic", compact], ["NFT contracts", "nftc", compact], ["Bridge contracts", "bridgec", compact],
+      ["DEX transactions", "dex", compact], ["DeFi and DEX transactions", "defi", compact], ["NFT mints", "mints", compact], ["NFTs held", "nfts", compact], ["Token transfers", "tokt", compact], ["Transactions, last 30 days", "c30", compact], ["Growth vs the previous 30 days", "growth", function (v) { return v === null ? "-" : (v >= 0 ? "+" : "") + v.toFixed(1) + "%"; }], ["Portfolio value (ETH + priced tokens)", "port", usd]];
+    var cell = function (v, f, win) { return '<td' + (win ? ' class="up"' : "") + ">" + (v === null || v === undefined ? "-" : (win ? "<b>" + f(v) + "</b>" : f(v))) + "</td>"; };
+    var h = '<div class="d-card"><div class="d-card-h"><span class="t">Wallet A: ' + shortA(xa.addr) + " &middot; Wallet B: " + shortA(xb.addr) + '</span></div><div class="d-scroll"><table class="d-table"><tr><th>Metric</th><th>Wallet A</th><th>Wallet B</th></tr>' + rows.map(function (r) {
+      var a = A[r[1]], b = B[r[1]], wa = a !== null && a !== undefined && b !== null && b !== undefined && a > b, wb = a !== null && a !== undefined && b !== null && b !== undefined && b > a;
+      return "<tr><td>" + r[0] + "</td>" + cell(a, r[2], wa) + cell(b, r[2], wb) + "</tr>"; }).join("") + "</table></div></div>";
+    h += cmpBars(A, B);
+    h += '<div class="d-note">Bold green marks the higher value (not always the better one). Gas fees are not compared because reading every receipt takes minutes per wallet. Contract numbers can be lower while the classification of a very large wallet is incomplete.</div>';
+    $("wcCmp").innerHTML = h;
+  }
+  function cmpGo() {
+    var a = $("wcCmpA").value.trim().toLowerCase(), b = $("wcCmpB").value.trim().toLowerCase(), box = $("wcCmp");
+    if (!/^0x[0-9a-f]{40}$/.test(a) || !/^0x[0-9a-f]{40}$/.test(b)) { box.innerHTML = '<div class="d-err">Enter two valid 0x wallet addresses.</div>'; return; }
+    if (a === b) { box.innerHTML = '<div class="d-err">Enter two different addresses.</div>'; return; }
+    $("wcCmpGo").disabled = true;
+    box.innerHTML = '<div class="d-card d-empty">Reading wallet A, then wallet B. This can take a minute or two...</div>';
+    cmpLoad(a).then(function (xa) { box.innerHTML = '<div class="d-card d-empty">Wallet A done. Reading wallet B...</div>'; return cmpLoad(b).then(function (xb) { cmpRender(xa, xb); }); })
+      .catch(function (e) { box.innerHTML = '<div class="d-err">Could not compare: ' + esc(e.message || e) + "</div>"; })
+      .then(function () { $("wcCmpGo").disabled = false; });
+  }
+  $("wcCmpGo").addEventListener("click", cmpGo);
+
   /* ---------- flow ---------- */
   function setErr(msg) { var e = $("wcErr"); e.hidden = !msg; e.textContent = msg || ""; }
   function resetSections() {
@@ -2498,6 +2688,7 @@ try {
     ["wcStreaks", "wcPeaks"].forEach(function (id) { $(id).innerHTML = ""; });
     $("wcDiv").innerHTML = '<div class="d-empty">Waiting for the wallet data...</div>';
     PF = null; PFERR = ""; $("wcExtra").innerHTML = ""; $("wcPf").innerHTML = '<div class="d-card d-empty">Waiting for the wallet data...</div>'; $("wcUse").innerHTML = '<div class="d-card d-empty">Waiting for the contract classification...</div>';
+    CT = null; BI = null; BIERR = ""; ["wcFirsts", "wcDex", "wcDefi", "wcBridge", "wcProfile"].forEach(function (id) { $(id).innerHTML = '<div class="d-card d-empty">Waiting for the wallet data...</div>'; }); $("wcTop").innerHTML = "";
     $("wcWarn").hidden = true; $("wcNote").textContent = "";
     $("wcTiles").innerHTML = ["Total transactions", "Gas fees paid", "First transaction", "Total volume", "Unique contracts", "Active days", "ETH balance", "Last activity"].map(function (l) { return tile(l, "...", ""); }).join("");
   }
@@ -2528,7 +2719,7 @@ try {
     if (!d.analytics) { setErr("The data service is an older version. Deploy the latest worker.js in Cloudflare."); return; }
     st = { addr: addr, d: d };
     $("wcUpdated").textContent = shortA(addr) + " \u00b7 " + new Date().toLocaleTimeString([], { hour12: false });
-    drawStreaks(d); drawTimeline(); drawDist(d.analytics, d); paintTiles(); loadPf(addr, my); classify(addr, my);
+    drawStreaks(d); drawTimeline(); drawDist(d.analytics, d); paintTiles(); loadPf(addr, my); classify(addr, my); loadBridge(addr, my); $("wcCmpA").value = addr; renderFirsts();
   }
   async function myAddress() {
     try { if (window.ethereum && window.ethereum.request) { var a = await window.ethereum.request({ method: "eth_accounts" }); if (a && a[0]) return a[0]; } } catch (e) {}
