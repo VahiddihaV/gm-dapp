@@ -3128,6 +3128,10 @@ try {
   function chg(s, d) { return s && s.length > d && s[s.length - 1 - d][1] > 0 ? (s[s.length - 1][1] / s[s.length - 1 - d][1] - 1) * 100 : null; }
   function dl(s, n) { return s && s.length > n ? s[s.length - 1][1] - s[s.length - 1 - n][1] : null; }
   function avgLast(s, n, k) { var a = s ? s.slice(-n) : null; return a && a.length ? a.reduce(function (x, p) { return x + p[k]; }, 0) / a.length : null; }
+  function prevSum(s, n, k) { return s && s.length >= 2 * n ? s.slice(-2 * n, -n).reduce(function (x, p) { return x + p[k]; }, 0) : null; }
+  function vsPrev(s, n) { var c = sumLast(s, n, 1), p = prevSum(s, n, 1); return p > 0 ? pct((c / p - 1) * 100) + " vs the previous " + n + " days" : "avg " + usd(avgLast(s, n, 1)) + " per day"; }
+  function vsCls(s, n) { var c = sumLast(s, n, 1), p = prevSum(s, n, 1); return p > 0 ? pc(c / p - 1) : ""; }
+  function pk(s, n, hi) { var a = s ? s.slice(-n) : null; if (!a || !a.length) return null; var b = a[0]; a.forEach(function (p) { if (hi ? p[1] > b[1] : p[1] < b[1]) b = p; }); return b; }
   function lastV(s) { return s && s.length ? s[s.length - 1][1] : null; }
   function sumLast(s, n, i) { return s && s.length ? s.slice(-n).reduce(function (a, p) { return a + p[i]; }, 0) : null; }
 
@@ -3169,14 +3173,19 @@ try {
   function view() {
     var d = data, h = "", R = rng + " days", tv = d.charts && d.charts.tvl, st = d.charts && d.charts.stable, pr = d.protos, dx = d.dex, pp = d.perp, sc = d.stable, br = d.bridge, pl = d.pools, ys = d.yields;
     if (tab === "ov") {
-      h += sec("DeFi overview", "sources: DefiLlama, GeckoTerminal") + tiles([
+      var fe = d.fees, d0 = tv && tv.length > rng ? tv[tv.length - 1 - rng][1] : null;
+      h += sec("Over the last " + R, "changes with the 7D / 30D / 90D buttons") + tiles([
+        tile("TVL change, last " + R, pct(chg(tv, rng)), d0 !== null ? usd(d0) + " to " + usd(lastV(tv)) : "", pc(chg(tv, rng))),
+        tile("DEX volume, last " + R, dx && dx.chart ? usd(sumLast(dx.chart, rng, 1)) : "-", dx && dx.chart ? vsPrev(dx.chart, rng) : "", dx && dx.chart ? vsCls(dx.chart, rng) : ""),
+        tile("Fees, last " + R, fe && fe.chart ? usd(sumLast(fe.chart, rng, 1)) : "-", fe && fe.chart ? vsPrev(fe.chart, rng) : "all protocols on Base", fe && fe.chart ? vsCls(fe.chart, rng) : ""),
+        tile("Stablecoin supply change, last " + R, usd(dl(st, rng)), pct(chg(st, rng)), pc(dl(st, rng)))
+      ]);
+      h += sec("Right now", "a snapshot: these have no history, so the range buttons do not apply") + tiles([
         tile("Total TVL", usd(lastV(tv)), tv ? pct(chg(tv, 1)) + " vs the day before" : "", pc(chg(tv, 1))),
-        tile("TVL change, last " + R, pct(chg(tv, rng)), "vs " + R + " ago", pc(chg(tv, rng))),
-        tile("DEX volume, last " + R, dx && dx.chart ? usd(sumLast(dx.chart, rng, 1)) : "-", "sum of daily volume"),
         tile("Protocols with TVL on Base", pr ? String(pr.count) : "-"),
         tile("DEX volume, 24h", dx ? usd(dx.v24) : "-", dx ? pct(dx.ch1d) : "", dx ? pc(dx.ch1d) : ""),
-        tile("Fees, 24h (top protocols)", pr ? usd(pr.top.reduce(function (s, p) { return s + (p.fees || 0); }, 0)) : "-", "sum of the 30 largest protocols"),
-        tile("Stablecoin supply", sc ? usd(sc.total) : "-", sc ? pct(chg(st, rng)) + " in " + R : "", pc(chg(st, rng))),
+        tile("Fees, 24h", fe ? usd(fe.v24) : "-", fe ? pct(fe.ch1d) : "", fe ? pc(fe.ch1d) : ""),
+        tile("Stablecoin supply", sc ? usd(sc.total) : "-"),
         tile("Lending TVL", pr ? usd(pr.lend.tvl) : "-", pr ? usd(pr.lend.bor) + " borrowed" : ""),
         tile("RWA TVL", pr ? usd(pr.rwa) : "-", "category RWA")
       ]) + cols([line("Total value locked (USD)", tv, "var(--d-c)", usd, false)]);
@@ -3197,7 +3206,9 @@ try {
       h += sec("DEX analytics", "source: DefiLlama (volume), GeckoTerminal (pairs)");
       if (!dx) h += missing("dex", "DEX volume");
       else {
-        h += tiles([tile("Volume, 24h", usd(dx.v24), pct(dx.ch1d) + " vs the day before", pc(dx.ch1d)), tile("Volume, 7 days", usd(dx.v7), pct(dx.ch7d) + " vs the previous 7 days", pc(dx.ch7d)), tile("Volume, 30 days", usd(dx.v30)), tile("Volume, last " + R, dx.chart ? usd(sumLast(dx.chart, rng, 1)) : "-", dx.chart ? "avg " + usd(avgLast(dx.chart, rng, 1)) + " per day" : ""), tile("Swaps in top pools, 24h", pl ? compact(pl.swaps) : "-", pl ? "sample of " + pl.sample + " pools" : "")]) +
+        var dpk = pk(dx.chart, rng, true);
+        h += sec("Over the last " + R, "changes with the 7D / 30D / 90D buttons") + tiles([tile("Volume, last " + R, dx.chart ? usd(sumLast(dx.chart, rng, 1)) : "-", dx.chart ? vsPrev(dx.chart, rng) : "", dx.chart ? vsCls(dx.chart, rng) : ""), tile("Average per day", dx.chart ? usd(avgLast(dx.chart, rng, 1)) : "-", "in the last " + R), tile("Best day", dpk ? usd(dpk[1]) : "-", dpk ? dstr(dpk[0]) : "")]);
+        h += sec("Right now", "DefiLlama rolling totals, the range buttons do not apply") + tiles([tile("Volume, 24h", usd(dx.v24), pct(dx.ch1d) + " vs the day before", pc(dx.ch1d)), tile("Volume, 7 days", usd(dx.v7), pct(dx.ch7d) + " vs the previous 7 days", pc(dx.ch7d)), tile("Volume, 30 days", usd(dx.v30)), tile("Swaps in top pools, 24h", pl ? compact(pl.swaps) : "-", pl ? "sample of " + pl.sample + " pools, no history" : "")]) +
           cols([line("Daily DEX volume (USD)", dx.chart, "var(--d-a)", usd, true)]);
         h += sec("DEX market share", "24h volume");
         h += '<div class="d-card">' + shareBar(dx.top.slice(0, 8).map(function (p) { return [p.name, p.share || 0]; })) + tbl(["DEX", "24h", "7d", "Share", "Change 24h"], dx.top.slice(0, 12).map(function (p) { return [esc(p.name), usd(p.v24), usd(p.v7), p.share === null ? "-" : p.share.toFixed(1) + "%", '<span class="' + pc(p.ch1d) + '">' + pct(p.ch1d) + "</span>"]; })) + "</div>";
@@ -3236,8 +3247,10 @@ try {
       h += sec("Stablecoin analytics", "source: DefiLlama Stablecoins");
       if (!sc) h += missing("stablecoins", "stablecoin data");
       else {
-        h += tiles([tile("Total stablecoin supply", usd(sc.total), pct(chg(st, 1)) + " vs the day before", pc(chg(st, 1))), tile("USDC supply", usd(sc.key.USDC)), tile("USDT supply", sc.key.USDT === null ? "None" : usd(sc.key.USDT), sc.key.USDT === null ? "not listed on Base by DefiLlama" : ""), tile("DAI supply", sc.key.DAI === null ? "None" : usd(sc.key.DAI), sc.key.DAI === null ? "not listed on Base by DefiLlama" : ""),
-          tile("Net flow, 24h", usd(sc.flow1), "inflow if positive", pc(sc.flow1)), tile("Net flow, 7 days", usd(sc.flow7), "", pc(sc.flow7)), tile("Net flow, 30 days", usd(sc.flow30), "", pc(sc.flow30)), tile("Supply change, last " + R, usd(dl(st, rng)), pct(chg(st, rng)), pc(dl(st, rng)))]) + cols([line("Stablecoin supply (USD)", st, "var(--d-a)", usd, false)]);
+        var s0 = st && st.length > rng ? st[st.length - 1 - rng][1] : null;
+        h += sec("Over the last " + R, "changes with the 7D / 30D / 90D buttons") + tiles([tile("Supply change, last " + R, usd(dl(st, rng)), pct(chg(st, rng)), pc(dl(st, rng))), tile("Supply at the start", s0 !== null ? usd(s0) : "-", s0 !== null ? "now " + usd(lastV(st)) : ""), tile("Average change per day", dl(st, rng) !== null ? usd(dl(st, rng) / rng) : "-", "net minting minus redemptions")]);
+        h += sec("Right now", "a snapshot, the range buttons do not apply") + tiles([tile("Total stablecoin supply", usd(sc.total), pct(chg(st, 1)) + " vs the day before", pc(chg(st, 1))), tile("USDC supply", usd(sc.key.USDC)), tile("USDT supply", sc.key.USDT === null ? "None" : usd(sc.key.USDT), sc.key.USDT === null ? "not listed on Base by DefiLlama" : ""), tile("DAI supply", sc.key.DAI === null ? "None" : usd(sc.key.DAI), sc.key.DAI === null ? "not listed on Base by DefiLlama" : ""),
+          tile("Net flow, 24h", usd(sc.flow1), "inflow if positive", pc(sc.flow1)), tile("Net flow, 7 days", usd(sc.flow7), "", pc(sc.flow7)), tile("Net flow, 30 days", usd(sc.flow30), "", pc(sc.flow30))]) + cols([line("Stablecoin supply (USD)", st, "var(--d-a)", usd, false)]);
         h += sec("Top stablecoins on Base", "") + '<div class="d-card">' + tbl(["Stablecoin", "Supply", "24h", "7d", "30d"], sc.top.map(function (r) { var f = function (p) { return p === null ? "-" : '<span class="' + pc(r.cur - p) + '">' + usd(r.cur - p) + "</span>"; }; return [esc(r.sym), usd(r.cur), f(r.d1), f(r.d7), f(r.d30)]; })) + "</div>";
       }
       h += note("Net flow is the change in circulating supply on Base (new minting minus redemptions), which is how DefiLlama measures inflows and outflows. Transfer volume needs an indexer and is not included.");
@@ -3247,7 +3260,9 @@ try {
       else {
         var BS = br.series, dif = BS.slice(1).map(function (r, k) { return [r[0], r[1] - BS[k][1]]; }), bn = lastV(BS);
         var bw = function (n) { return BS.length > n ? bn - BS[BS.length - 1 - n][1] : null; };
-        h += tiles([tile("Locked in the Base bridge", usd(bn), "official bridge, Ethereum side"), tile("Change, 24h", usd(bw(1)), pct(chg(BS, 1)), pc(bw(1))), tile("Change, 7 days", usd(bw(7)), pct(chg(BS, 7)), pc(bw(7))), tile("Change, 30 days", usd(bw(30)), pct(chg(BS, 30)), pc(bw(30))), tile("Change, last " + R, usd(bw(rng)), pct(chg(BS, rng)), pc(bw(rng))), tile("Stablecoin net flow, 7 days", sc ? usd(sc.flow7) : "-", "from the Stablecoins tab", sc ? pc(sc.flow7) : "")]);
+        var up = pk(dif, rng, true), dn = pk(dif, rng, false);
+        h += sec("Over the last " + R, "changes with the 7D / 30D / 90D buttons") + tiles([tile("Change in locked value, last " + R, usd(bw(rng)), pct(chg(BS, rng)), pc(bw(rng))), tile("Average change per day", bw(rng) !== null ? usd(bw(rng) / rng) : "-", "estimate, includes price moves"), tile("Biggest daily increase", up ? usd(up[1]) : "-", up ? dstr(up[0]) : "", "up"), tile("Biggest daily drop", dn ? usd(dn[1]) : "-", dn ? dstr(dn[0]) : "", "down"), tile("Stablecoin supply change, last " + R, usd(dl(st, rng)), "from the Stablecoins tab", pc(dl(st, rng)))]);
+        h += sec("Right now", "a snapshot") + tiles([tile("Locked in the Base bridge", usd(bn), "official bridge, Ethereum side"), tile("Change, 24h", usd(bw(1)), pct(chg(BS, 1)), pc(bw(1)))]);
         h += cols([line("Value locked in the Base bridge (USD)", BS, "var(--d-b)", usd, false), netBars("Daily change in locked value (USD)", dif)]);
       }
       h += note("DefiLlama's bridge volume data (inflows, outflows, top bridges, source and destination chains) is now paid-only, so exact flows are not shown. Instead this tab shows the value locked in the official Base bridge. A rise is mostly deposits into Base and a fall is mostly withdrawals, but token price moves also change the number, so treat the daily change as an estimate. Third-party bridges such as Across or Stargate are not included.");
