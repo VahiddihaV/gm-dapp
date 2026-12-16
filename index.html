@@ -3173,7 +3173,7 @@ try {
         tile("TVL growth, 30 days", pct(chg(tv, 30)), "vs 30 days ago", pc(chg(tv, 30))),
         tile("Protocols with TVL on Base", pr ? String(pr.count) : "-"),
         tile("DEX volume, 24h", dx ? usd(dx.v24) : "-", dx ? pct(dx.ch1d) : "", dx ? pc(dx.ch1d) : ""),
-        tile("Perpetual volume, 24h", pp ? usd(pp.v24) : "-", pp ? pct(pp.ch1d) : "", pp ? pc(pp.ch1d) : ""),
+        tile("Fees, 24h (top protocols)", pr ? usd(pr.top.reduce(function (s, p) { return s + (p.fees || 0); }, 0)) : "-", "sum of the 30 largest protocols"),
         tile("Stablecoin supply", sc ? usd(sc.total) : "-", sc ? pct(chg(st, 7)) + " in 7 days" : "", pc(chg(st, 7))),
         tile("Lending TVL", pr ? usd(pr.lend.tvl) : "-", pr ? usd(pr.lend.bor) + " borrowed" : ""),
         tile("RWA TVL", pr ? usd(pr.rwa) : "-", "category RWA")
@@ -3195,7 +3195,7 @@ try {
       h += sec("DEX analytics", "source: DefiLlama (volume), GeckoTerminal (pairs)");
       if (!dx) h += missing("dex", "DEX volume");
       else {
-        h += tiles([tile("Volume, 24h", usd(dx.v24), pct(dx.ch1d) + " vs the day before", pc(dx.ch1d)), tile("Volume, 7 days", usd(dx.v7), pct(dx.ch7d) + " vs the previous 7 days", pc(dx.ch7d)), tile("Volume, 30 days", usd(dx.v30)), tile("Perpetual volume, 24h", pp ? usd(pp.v24) : "-", pp ? pct(pp.ch1d) : "", pp ? pc(pp.ch1d) : ""), tile("Swaps in top pools, 24h", pl ? compact(pl.swaps) : "-", pl ? "sample of " + pl.sample + " pools" : "")]) +
+        h += tiles([tile("Volume, 24h", usd(dx.v24), pct(dx.ch1d) + " vs the day before", pc(dx.ch1d)), tile("Volume, 7 days", usd(dx.v7), pct(dx.ch7d) + " vs the previous 7 days", pc(dx.ch7d)), tile("Volume, 30 days", usd(dx.v30)), tile("Swaps in top pools, 24h", pl ? compact(pl.swaps) : "-", pl ? "sample of " + pl.sample + " pools" : "")]) +
           cols([line("Daily DEX volume (USD)", dx.chart, "var(--d-a)", usd, true)]);
         h += sec("DEX market share", "24h volume");
         h += '<div class="d-card">' + shareBar(dx.top.slice(0, 8).map(function (p) { return [p.name, p.share || 0]; })) + tbl(["DEX", "24h", "7d", "Share", "Change 24h"], dx.top.slice(0, 12).map(function (p) { return [esc(p.name), usd(p.v24), usd(p.v7), p.share === null ? "-" : p.share.toFixed(1) + "%", '<span class="' + pc(p.ch1d) + '">' + pct(p.ch1d) + "</span>"]; })) + "</div>";
@@ -3203,7 +3203,7 @@ try {
       h += sec("Top trading pairs", "24h, GeckoTerminal");
       if (!pl) h += missing("pools", "trading pairs");
       else h += cols([card("Top pairs by volume", tbl(["Pair", "DEX", "Volume 24h", "Liquidity", "Trades"], pl.pools.slice(0, 12).map(function (p) { return [esc(p.name), esc(p.dex), usd(p.vol24), usd(p.liq), compact(p.tx)]; }))), card("Liquidity by DEX (top pools)", tbl(["DEX", "Liquidity", "Volume", "Pools"], pl.byDex.map(function (p) { return [esc(p.dex), usd(p.liq), usd(p.vol), String(p.n)]; })))]);
-      h += note("Swap counts and liquidity distribution come from the top " + (pl ? pl.sample : 40) + " pools by volume, not from every pool on Base. Perpetual volume comes from DefiLlama's derivatives data.");
+      h += note("Swap counts and liquidity distribution come from the top " + (pl ? pl.sample : 40) + " pools by volume, not from every pool on Base. Perpetual volume is not included because DefiLlama now offers it only in its paid API.");
     } else if (tab === "ln") {
       h += sec("Lending and borrowing", "source: DefiLlama");
       if (!pr) h += missing("protocols", "lending data");
@@ -3240,17 +3240,15 @@ try {
       }
       h += note("Net flow is the change in circulating supply on Base (new minting minus redemptions), which is how DefiLlama measures inflows and outflows. Transfer volume needs an indexer and is not included.");
     } else if (tab === "br") {
-      h += sec("Bridge analytics", "source: DefiLlama Bridges");
+      h += sec("Bridge analytics", "source: DefiLlama, official Base bridge");
       if (!br) h += missing("bridges", "bridge data");
       else {
-        var S = br.series, net = S.map(function (r) { return [r[0], r[1] - r[2]]; }), l = S[S.length - 1];
-        var win = function (n) { return S.slice(-n).reduce(function (a, r) { return [a[0] + r[1], a[1] + r[2]]; }, [0, 0]); }, w7 = win(7), w30 = win(30);
-        h += tiles([tile("Inflow, latest day", usd(l[1]), dstr(l[0]) + " (may be partial)"), tile("Outflow, latest day", usd(l[2])), tile("Net flow, latest day", usd(l[1] - l[2]), "", pc(l[1] - l[2])), tile("Net flow, 7 days", usd(w7[0] - w7[1]), usd(w7[0]) + " in, " + usd(w7[1]) + " out", pc(w7[0] - w7[1])), tile("Net flow, 30 days", usd(w30[0] - w30[1]), usd(w30[0]) + " in, " + usd(w30[1]) + " out", pc(w30[0] - w30[1]))]);
-        h += cols([netBars("Net bridge flow per day (USD)", net), line("Daily bridge inflows (USD)", S.map(function (r) { return [r[0], r[1]]; }), "var(--d-b)", usd, true)]);
-        h += sec("Top bridges touching Base", "daily volume across all their chains");
-        h += br.top && br.top.length ? '<div class="d-card">' + tbl(["Bridge", "24h", "7d", "30d"], br.top.map(function (b) { return [esc(b.name), usd(b.v24), usd(b.v7), usd(b.v30)]; })) + "</div>" : nd("Bridge ranking is unavailable right now.");
+        var BS = br.series, dif = BS.slice(1).map(function (r, k) { return [r[0], r[1] - BS[k][1]]; }), bn = lastV(BS);
+        var bw = function (n) { return BS.length > n ? bn - BS[BS.length - 1 - n][1] : null; };
+        h += tiles([tile("Locked in the Base bridge", usd(bn), "official bridge, Ethereum side"), tile("Change, 24h", usd(bw(1)), pct(chg(BS, 1)), pc(bw(1))), tile("Change, 7 days", usd(bw(7)), pct(chg(BS, 7)), pc(bw(7))), tile("Change, 30 days", usd(bw(30)), pct(chg(BS, 30)), pc(bw(30))), tile("Stablecoin net flow, 7 days", sc ? usd(sc.flow7) : "-", "from the Stablecoins tab", sc ? pc(sc.flow7) : "")]);
+        h += cols([line("Value locked in the Base bridge (USD)", BS, "var(--d-b)", usd, false), netBars("Daily change in locked value (USD)", dif)]);
       }
-      h += note("Positive net flow means more value entered Base than left it. The bridge ranking shows each bridge's total volume on all chains, not only Base. Source and destination chains per transfer are not included.");
+      h += note("DefiLlama's bridge volume data (inflows, outflows, top bridges, source and destination chains) is now paid-only, so exact flows are not shown. Instead this tab shows the value locked in the official Base bridge. A rise is mostly deposits into Base and a fall is mostly withdrawals, but token price moves also change the number, so treat the daily change as an estimate. Third-party bridges such as Across or Stargate are not included.");
     } else {
       h += sec("Yield analytics", "source: DefiLlama Yields, pools with TVL of $1M or more");
       if (!ys) h += missing("yields", "yield data");
