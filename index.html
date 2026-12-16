@@ -1992,8 +1992,8 @@ try {
     rows.forEach(function (r) {
       var nm = '<a class="wc-addr" target="_blank" rel="noopener" href="https://www.geckoterminal.com/base/pools/' + encodeURIComponent(r.pool) + '">' + esc(r.symbol) + '</a><span class="d-sub">' + esc(r.name) + (r.dex ? " \u00b7 " + esc(r.dex) : "") + "</span>";
       h += "<tr><td>" + nm + "</td>" + (kind === "new"
-        ? "<td>" + esc(r.created ? age(r.created) : "-") + "</td><td>" + usd(r.liq) + "</td><td>" + usd(r.vol24) + "</td><td>" + usd(r.fdv) + "</td>"
-        : "<td>" + fmtPrice(r.price) + '</td><td class="' + cls(r.ch24) + '">' + (pct(r.ch24) || "-") + "</td><td>" + usd(r.vol24) + "</td><td>" + usd(r.liq) + "</td>") + "</tr>";
+        ? "<td>" + esc(r.created ? age(r.created) : "-") + "</td><td>" + (r.liq === null || r.liq === undefined ? "n/a" : usd(r.liq)) + "</td><td>" + usd(r.vol24) + "</td><td>" + usd(r.fdv) + "</td>"
+        : "<td>" + fmtPrice(r.price) + '</td><td class="' + cls(r.ch24) + '">' + (pct(r.ch24) || "-") + "</td><td>" + usd(r.vol24) + "</td><td>" + (r.liq === null || r.liq === undefined ? "n/a" : usd(r.liq)) + "</td>") + "</tr>";
     });
     el.innerHTML = h + "</table>";
   }
@@ -2958,7 +2958,7 @@ try {
       var age = r.created ? Math.max(0, Math.floor((Date.now() - Date.parse(r.created)) / 60000)) : null, ageT = age === null ? "-" : age < 60 ? age + "m" : age < 1440 ? Math.floor(age / 60) + "h" : Math.floor(age / 1440) + "d";
       var nm = '<a href="#token" class="wc-addr tk-pick" data-a="' + r.addr + '">' + esc(r.symbol) + '</a><span class="d-sub">' + esc(r.name || "") + (r.dex ? " &middot; " + esc(r.dex) : "") + "</span>";
       var note = []; if (r.liq !== null && r.liq < 5000) note.push("very low liquidity"); if (age !== null && age < 60) note.push("brand new");
-      h += "<tr><td>" + nm + "</td>" + (kind === "new" ? "<td>" + ageT + "</td><td>" + usd(r.liq) + "</td><td>" + usd(r.vol24) + "</td><td>" + usd(r.fdv) + '</td><td class="' + (note.length ? "down" : "") + '">' + esc(note.join(", ") || "-") + "</td>" : "<td>" + price(r.price) + '</td><td class="' + pc(r.ch24) + '">' + pct(r.ch24) + "</td><td>" + usd(r.vol24) + "</td><td>" + usd(r.liq) + "</td>") + "</tr>";
+      h += "<tr><td>" + nm + "</td>" + (kind === "new" ? "<td>" + ageT + "</td><td>" + (r.liq === null || r.liq === undefined ? "n/a" : usd(r.liq)) + "</td><td>" + usd(r.vol24) + "</td><td>" + usd(r.fdv) + '</td><td class="' + (note.length ? "down" : "") + '">' + esc(note.join(", ") || "-") + "</td>" : "<td>" + price(r.price) + '</td><td class="' + pc(r.ch24) + '">' + pct(r.ch24) + "</td><td>" + usd(r.vol24) + "</td><td>" + (r.liq === null || r.liq === undefined ? "n/a" : usd(r.liq)) + "</td>") + "</tr>";
     });
     return h + "</table></div>";
   }
@@ -3085,7 +3085,7 @@ try {
       if (j.address) { loadToken(j.address); return; }
       $("tkBody").innerHTML = "";
       if (!j.results || !j.results.length) { setErr("No token found for that search on Base."); return; }
-      $("tkList").innerHTML = '<div class="d-card" style="margin:10px 0"><table class="d-table"><tr><th>Token</th><th>Liquidity</th><th>Volume 24h</th></tr>' + j.results.map(function (r) { return '<tr><td><a href="#token" class="wc-addr tk-pick" data-a="' + r.address + '">' + esc(r.symbol) + '</a><span class="d-sub">' + esc(r.pair) + " &middot; " + shortA(r.address) + "</span></td><td>" + usd(r.liq) + "</td><td>" + usd(r.vol24) + "</td></tr>"; }).join("") + "</table></div>";
+      $("tkList").innerHTML = '<div class="d-card" style="margin:10px 0"><table class="d-table"><tr><th>Token</th><th>Liquidity</th><th>Volume 24h</th></tr>' + j.results.map(function (r) { return '<tr><td><a href="#token" class="wc-addr tk-pick" data-a="' + r.address + '">' + esc(r.symbol) + '</a><span class="d-sub">' + esc(r.pair) + " &middot; " + shortA(r.address) + "</span></td><td>" + (r.liq === null || r.liq === undefined ? "n/a" : usd(r.liq)) + "</td><td>" + usd(r.vol24) + "</td></tr>"; }).join("") + "</table></div>";
     }).catch(function (e) { if (my !== seq) return; $("tkBody").innerHTML = ""; setErr(e.message || String(e)); });
   }
   tk.addEventListener("click", function (e) {
@@ -3126,6 +3126,8 @@ try {
   function nd(m) { return '<div class="d-card d-empty">' + esc(m) + "</div>"; }
   function tbl(head, rows) { return '<div class="d-scroll"><table class="d-table"><tr>' + head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></div>"; }
   function chg(s, d) { return s && s.length > d && s[s.length - 1 - d][1] > 0 ? (s[s.length - 1][1] / s[s.length - 1 - d][1] - 1) * 100 : null; }
+  function dl(s, n) { return s && s.length > n ? s[s.length - 1][1] - s[s.length - 1 - n][1] : null; }
+  function avgLast(s, n, k) { var a = s ? s.slice(-n) : null; return a && a.length ? a.reduce(function (x, p) { return x + p[k]; }, 0) / a.length : null; }
   function lastV(s) { return s && s.length ? s[s.length - 1][1] : null; }
   function sumLast(s, n, i) { return s && s.length ? s.slice(-n).reduce(function (a, p) { return a + p[i]; }, 0) : null; }
 
@@ -3169,12 +3171,12 @@ try {
     if (tab === "ov") {
       h += sec("DeFi overview", "sources: DefiLlama, GeckoTerminal") + tiles([
         tile("Total TVL", usd(lastV(tv)), tv ? pct(chg(tv, 1)) + " vs the day before" : "", pc(chg(tv, 1))),
-        tile("TVL growth, 7 days", pct(chg(tv, 7)), "vs 7 days ago", pc(chg(tv, 7))),
-        tile("TVL growth, 30 days", pct(chg(tv, 30)), "vs 30 days ago", pc(chg(tv, 30))),
+        tile("TVL change, last " + R, pct(chg(tv, rng)), "vs " + R + " ago", pc(chg(tv, rng))),
+        tile("DEX volume, last " + R, dx && dx.chart ? usd(sumLast(dx.chart, rng, 1)) : "-", "sum of daily volume"),
         tile("Protocols with TVL on Base", pr ? String(pr.count) : "-"),
         tile("DEX volume, 24h", dx ? usd(dx.v24) : "-", dx ? pct(dx.ch1d) : "", dx ? pc(dx.ch1d) : ""),
         tile("Fees, 24h (top protocols)", pr ? usd(pr.top.reduce(function (s, p) { return s + (p.fees || 0); }, 0)) : "-", "sum of the 30 largest protocols"),
-        tile("Stablecoin supply", sc ? usd(sc.total) : "-", sc ? pct(chg(st, 7)) + " in 7 days" : "", pc(chg(st, 7))),
+        tile("Stablecoin supply", sc ? usd(sc.total) : "-", sc ? pct(chg(st, rng)) + " in " + R : "", pc(chg(st, rng))),
         tile("Lending TVL", pr ? usd(pr.lend.tvl) : "-", pr ? usd(pr.lend.bor) + " borrowed" : ""),
         tile("RWA TVL", pr ? usd(pr.rwa) : "-", "category RWA")
       ]) + cols([line("Total value locked (USD)", tv, "var(--d-c)", usd, false)]);
@@ -3189,13 +3191,13 @@ try {
     } else if (tab === "pr") {
       h += sec("Protocol analytics", "source: DefiLlama");
       if (!pr) h += missing("protocols", "the protocol list");
-      else h += '<div class="d-card">' + tbl(["Protocol", "Category", "TVL on Base", "Fees 24h", "Revenue 24h", "TVL 7d (all chains)"], pr.top.map(function (p, i) { return [(i + 1) + ". " + esc(p.name), esc(p.cat), usd(p.tvl), p.fees === null ? "-" : usd(p.fees), p.rev === null ? "-" : usd(p.rev), '<span class="' + pc(p.ch7) + '">' + pct(p.ch7) + "</span>"]; })) + "</div>" +
-        note("TVL is the value locked on Base only. The 7-day TVL change is DefiLlama's number for the whole protocol on all chains, because no free source gives it per chain. Fees and revenue are matched by protocol name, so a few protocols may show a dash. Per-protocol user activity and daily transactions need an indexer and are not included.");
+      else h += '<div class="d-card">' + tbl(["Protocol", "Category", "TVL on Base", "Fees 24h", "Revenue 24h", "TVL 7d (all chains)"], pr.top.map(function (p, i) { return [(i + 1) + ". " + esc(p.name), esc(p.cat), usd(p.tvl), p.fees === null ? "n/a" : usd(p.fees), p.rev === null ? "n/a" : usd(p.rev), '<span class="' + pc(p.ch7) + '">' + pct(p.ch7) + "</span>"]; })) + "</div>" +
+        note("TVL is the value locked on Base only. The 7-day TVL change is DefiLlama's number for the whole protocol on all chains, because no free source gives it per chain. Fees and revenue are matched by protocol id and name, so n/a means DefiLlama has no fee data for that protocol. Many categories (for example bridges, yield aggregators and some RWA protocols) do not generate trackable fees. Per-protocol user activity and daily transactions need an indexer and are not included.");
     } else if (tab === "dx") {
       h += sec("DEX analytics", "source: DefiLlama (volume), GeckoTerminal (pairs)");
       if (!dx) h += missing("dex", "DEX volume");
       else {
-        h += tiles([tile("Volume, 24h", usd(dx.v24), pct(dx.ch1d) + " vs the day before", pc(dx.ch1d)), tile("Volume, 7 days", usd(dx.v7), pct(dx.ch7d) + " vs the previous 7 days", pc(dx.ch7d)), tile("Volume, 30 days", usd(dx.v30)), tile("Swaps in top pools, 24h", pl ? compact(pl.swaps) : "-", pl ? "sample of " + pl.sample + " pools" : "")]) +
+        h += tiles([tile("Volume, 24h", usd(dx.v24), pct(dx.ch1d) + " vs the day before", pc(dx.ch1d)), tile("Volume, 7 days", usd(dx.v7), pct(dx.ch7d) + " vs the previous 7 days", pc(dx.ch7d)), tile("Volume, 30 days", usd(dx.v30)), tile("Volume, last " + R, dx.chart ? usd(sumLast(dx.chart, rng, 1)) : "-", dx.chart ? "avg " + usd(avgLast(dx.chart, rng, 1)) + " per day" : ""), tile("Swaps in top pools, 24h", pl ? compact(pl.swaps) : "-", pl ? "sample of " + pl.sample + " pools" : "")]) +
           cols([line("Daily DEX volume (USD)", dx.chart, "var(--d-a)", usd, true)]);
         h += sec("DEX market share", "24h volume");
         h += '<div class="d-card">' + shareBar(dx.top.slice(0, 8).map(function (p) { return [p.name, p.share || 0]; })) + tbl(["DEX", "24h", "7d", "Share", "Change 24h"], dx.top.slice(0, 12).map(function (p) { return [esc(p.name), usd(p.v24), usd(p.v7), p.share === null ? "-" : p.share.toFixed(1) + "%", '<span class="' + pc(p.ch1d) + '">' + pct(p.ch1d) + "</span>"]; })) + "</div>";
@@ -3216,9 +3218,9 @@ try {
       if (!ys) h += missing("yields", "rates");
       else {
         var lp = ys.filter(function (p) { return p.cat === "Lending" && p.tvl >= 1e6; }).slice(0, 12);
-        h += lp.length ? '<div class="d-card">' + tbl(["Market", "Protocol", "Supply APY", "Borrow APY", "TVL"], lp.map(function (p) { return [esc(p.sym), esc(p.project), ap(p.apy), ap(p.bor), usd(p.tvl)]; })) + "</div>" : nd("No lending markets matched.");
+        h += lp.length ? '<div class="d-card">' + tbl(["Market", "Protocol", "Supply APY", "Base", "Reward", "TVL"], lp.map(function (p) { return [esc(p.sym), esc(p.project), "<b>" + ap(p.apy) + "</b>", (p.base === null ? "n/a" : ap(p.base)), (p.rew === null ? "none" : ap(p.rew)), usd(p.tvl)]; })) + "</div>" : nd("No lending markets matched.");
       }
-      h += note("Total supplied is estimated as DefiLlama's lending TVL plus the borrowed amount. Borrow APY is only shown when the data source publishes it for that market.");
+      h += note("Total supplied is estimated as DefiLlama's lending TVL plus the borrowed amount. Borrow APY is not shown: DefiLlama now gives lending and borrowing rates only in its paid API, so the free data has supply APY only. none under Reward means the market pays no reward token.");
     } else if (tab === "lq") {
       h += sec("Liquidity analytics", "source: DefiLlama Yields, GeckoTerminal");
       if (!ys) h += missing("yields", "liquidity pools");
@@ -3227,15 +3229,15 @@ try {
         lps.forEach(function (p) { byP[p.project] = (byP[p.project] || 0) + p.tvl; });
         var pj = Object.keys(byP).map(function (k) { return [k, byP[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 8);
         h += tiles([tile("Liquidity in tracked pools", usd(tot), lps.length + " pools of $100K+ TVL"), tile("Pool volume, 24h", usd(lps.reduce(function (s, p) { return s + (p.vol || 0); }, 0)), "sum of tracked pools")]);
-        h += cols([card("Top liquidity pools", tbl(["Pool", "Protocol", "TVL", "Volume 24h", "APY"], lps.slice(0, 15).map(function (p) { return [esc(p.sym), esc(p.project), usd(p.tvl), p.vol ? usd(p.vol) : "-", ap(p.apy)]; }))), card("Liquidity by protocol", shareBar(pj.map(function (x) { return [x[0], tot ? 100 * x[1] / tot : 0]; })) + tbl(["Protocol", "TVL", "Share"], pj.map(function (x) { return [esc(x[0]), usd(x[1]), tot ? (100 * x[1] / tot).toFixed(1) + "%" : "-"]; })))]);
+        h += cols([card("Top liquidity pools", tbl(["Pool", "Protocol", "TVL", "Volume 24h", "APY"], lps.slice(0, 15).map(function (p) { return [esc(p.sym), esc(p.project), usd(p.tvl), p.vol ? usd(p.vol) : "n/a", ap(p.apy)]; }))), card("Liquidity by protocol", shareBar(pj.map(function (x) { return [x[0], tot ? 100 * x[1] / tot : 0]; })) + tbl(["Protocol", "TVL", "Share"], pj.map(function (x) { return [esc(x[0]), usd(x[1]), tot ? (100 * x[1] / tot).toFixed(1) + "%" : "-"]; })))]);
       }
-      h += note("Liquidity providers and per-pool liquidity changes over time need an indexer and are not included. Total liquidity covers only pools with $100K+ TVL that DefiLlama Yields tracks.");
+      h += note("Liquidity providers and per-pool liquidity changes over time need an indexer and are not included. n/a under volume means DefiLlama does not report volume for that pool. Total liquidity covers only pools with $100K+ TVL that DefiLlama Yields tracks.");
     } else if (tab === "sc") {
       h += sec("Stablecoin analytics", "source: DefiLlama Stablecoins");
       if (!sc) h += missing("stablecoins", "stablecoin data");
       else {
-        h += tiles([tile("Total stablecoin supply", usd(sc.total), pct(chg(st, 1)) + " vs the day before", pc(chg(st, 1))), tile("USDC supply", usd(sc.key.USDC)), tile("USDT supply", usd(sc.key.USDT)), tile("DAI supply", usd(sc.key.DAI)),
-          tile("Net flow, 24h", usd(sc.flow1), "inflow if positive", pc(sc.flow1)), tile("Net flow, 7 days", usd(sc.flow7), "", pc(sc.flow7)), tile("Net flow, 30 days", usd(sc.flow30), "", pc(sc.flow30))]) + cols([line("Stablecoin supply (USD)", st, "var(--d-a)", usd, false)]);
+        h += tiles([tile("Total stablecoin supply", usd(sc.total), pct(chg(st, 1)) + " vs the day before", pc(chg(st, 1))), tile("USDC supply", usd(sc.key.USDC)), tile("USDT supply", sc.key.USDT === null ? "None" : usd(sc.key.USDT), sc.key.USDT === null ? "not listed on Base by DefiLlama" : ""), tile("DAI supply", sc.key.DAI === null ? "None" : usd(sc.key.DAI), sc.key.DAI === null ? "not listed on Base by DefiLlama" : ""),
+          tile("Net flow, 24h", usd(sc.flow1), "inflow if positive", pc(sc.flow1)), tile("Net flow, 7 days", usd(sc.flow7), "", pc(sc.flow7)), tile("Net flow, 30 days", usd(sc.flow30), "", pc(sc.flow30)), tile("Supply change, last " + R, usd(dl(st, rng)), pct(chg(st, rng)), pc(dl(st, rng)))]) + cols([line("Stablecoin supply (USD)", st, "var(--d-a)", usd, false)]);
         h += sec("Top stablecoins on Base", "") + '<div class="d-card">' + tbl(["Stablecoin", "Supply", "24h", "7d", "30d"], sc.top.map(function (r) { var f = function (p) { return p === null ? "-" : '<span class="' + pc(r.cur - p) + '">' + usd(r.cur - p) + "</span>"; }; return [esc(r.sym), usd(r.cur), f(r.d1), f(r.d7), f(r.d30)]; })) + "</div>";
       }
       h += note("Net flow is the change in circulating supply on Base (new minting minus redemptions), which is how DefiLlama measures inflows and outflows. Transfer volume needs an indexer and is not included.");
@@ -3245,7 +3247,7 @@ try {
       else {
         var BS = br.series, dif = BS.slice(1).map(function (r, k) { return [r[0], r[1] - BS[k][1]]; }), bn = lastV(BS);
         var bw = function (n) { return BS.length > n ? bn - BS[BS.length - 1 - n][1] : null; };
-        h += tiles([tile("Locked in the Base bridge", usd(bn), "official bridge, Ethereum side"), tile("Change, 24h", usd(bw(1)), pct(chg(BS, 1)), pc(bw(1))), tile("Change, 7 days", usd(bw(7)), pct(chg(BS, 7)), pc(bw(7))), tile("Change, 30 days", usd(bw(30)), pct(chg(BS, 30)), pc(bw(30))), tile("Stablecoin net flow, 7 days", sc ? usd(sc.flow7) : "-", "from the Stablecoins tab", sc ? pc(sc.flow7) : "")]);
+        h += tiles([tile("Locked in the Base bridge", usd(bn), "official bridge, Ethereum side"), tile("Change, 24h", usd(bw(1)), pct(chg(BS, 1)), pc(bw(1))), tile("Change, 7 days", usd(bw(7)), pct(chg(BS, 7)), pc(bw(7))), tile("Change, 30 days", usd(bw(30)), pct(chg(BS, 30)), pc(bw(30))), tile("Change, last " + R, usd(bw(rng)), pct(chg(BS, rng)), pc(bw(rng))), tile("Stablecoin net flow, 7 days", sc ? usd(sc.flow7) : "-", "from the Stablecoins tab", sc ? pc(sc.flow7) : "")]);
         h += cols([line("Value locked in the Base bridge (USD)", BS, "var(--d-b)", usd, false), netBars("Daily change in locked value (USD)", dif)]);
       }
       h += note("DefiLlama's bridge volume data (inflows, outflows, top bridges, source and destination chains) is now paid-only, so exact flows are not shown. Instead this tab shows the value locked in the official Base bridge. A rise is mostly deposits into Base and a fall is mostly withdrawals, but token price moves also change the number, so treat the daily change as an estimate. Third-party bridges such as Across or Stargate are not included.");
@@ -3258,7 +3260,7 @@ try {
         var ap2 = ok.map(function (p) { return p.apy; }).sort(function (a, b) { return a - b; });
         h += tiles([tile("Best APY", f2.length ? ap(f2[0].apy) : "-", f2.length ? f2[0].project + " " + f2[0].sym : ""), tile("Median APY", ap2.length ? ap(ap2[ap2.length >> 1]) : "-", ok.length + " pools"), tile("Best stablecoin APY", (function () { var s = ok.filter(function (p) { return p.stable; }).sort(function (a, b) { return b.apy - a.apy; })[0]; return s ? ap(s.apy) : "-"; })(), "stablecoin pools only")]);
         h += '<div class="d-top" style="justify-content:flex-start;gap:6px;margin:10px 0 6px">' + [["all", "All"], ["lending", "Lending"], ["staking", "Staking"], ["lp", "Liquidity pools"]].map(function (x) { return '<button type="button" class="d-btn sm df-f' + (yf === x[0] ? " on" : "") + '" data-f="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>";
-        h += '<div class="d-card">' + (f2.length ? tbl(["Pool", "Protocol", "APY", "Base", "Reward", "TVL"], f2.slice(0, 20).map(function (p) { return ['<a href="#defi" class="wc-addr df-pool" data-id="' + esc(p.id) + '" data-n="' + esc(p.project + " " + p.sym) + '">' + esc(p.sym) + "</a>", esc(p.project), "<b>" + ap(p.apy) + "</b>", ap(p.base), ap(p.rew), usd(p.tvl)]; })) : '<div class="d-empty">No pools in this category.</div>') + '</div><div id="dfPool" style="margin-top:10px"></div>';
+        h += '<div class="d-card">' + (f2.length ? tbl(["Pool", "Protocol", "APY", "Base", "Reward", "TVL"], f2.slice(0, 20).map(function (p) { return ['<a href="#defi" class="wc-addr df-pool" data-id="' + esc(p.id) + '" data-n="' + esc(p.project + " " + p.sym) + '">' + esc(p.sym) + "</a>", esc(p.project), "<b>" + ap(p.apy) + "</b>", (p.base === null ? "n/a" : ap(p.base)), (p.rew === null ? "none" : ap(p.rew)), usd(p.tvl)]; })) : '<div class="d-empty">No pools in this category.</div>') + '</div><div id="dfPool" style="margin-top:10px"></div>';
       }
       h += note("APY is the total of base yield and reward tokens, and reward APY can end at any time. Pools with an APY of 1000% or more are hidden. Click a pool name to see its APY history. Staking and lending labels come from the protocol category on DefiLlama, so some pools stay in All only.");
     }
@@ -3274,7 +3276,7 @@ try {
     if (ks.length) eb.textContent = "Some data sources did not respond: " + ks.map(function (k) { return k + " (" + String(data.errors[k]).slice(0, 60) + ")"; }).join("; ") + ". They are retried automatically.";
   }
   function tabs() {
-    $("dfTabs").innerHTML = TABS.map(function (t) { return '<button type="button" class="d-btn' + (t[0] === tab ? " on" : "") + '" data-t="' + t[0] + '">' + t[1] + "</button>"; }).join("") + '<span style="flex:1"></span>' + [7, 30, 90].map(function (x) { return '<button type="button" class="d-btn sm' + (rng === x ? " on" : "") + '" data-r="' + x + '">' + x + "D</button>"; }).join("");
+    $("dfTabs").innerHTML = TABS.map(function (t) { return '<button type="button" class="d-btn' + (t[0] === tab ? " on" : "") + '" data-t="' + t[0] + '">' + t[1] + "</button>"; }).join("") + '<span style="flex:1"></span>' + (["ov", "dx", "sc", "br"].indexOf(tab) < 0 ? '<span class="d-src">live snapshot, the date range does not apply</span>' : "") + (["ov", "dx", "sc", "br"].indexOf(tab) < 0 ? [] : [7, 30, 90]).map(function (x) { return '<button type="button" class="d-btn sm' + (rng === x ? " on" : "") + '" data-r="' + x + '">' + x + "D</button>"; }).join("");
   }
   function load() {
     if (busy) return; busy = true;
