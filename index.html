@@ -206,6 +206,8 @@ try {
   .d-table td:first-child { overflow-wrap: anywhere; min-width: 0; }
   .d-table th { white-space: nowrap; }
   .d-card { overflow-x: auto; }
+  details.d-card > summary { outline: none; }
+  .d-btn { text-decoration: none; }
 
   /* ===== Wallet Checker view ===== */
   .wc { --h0: rgba(16,24,40,0.07); --h1: #cfe0ff; --h2: #9dbcff; --h3: #5f8dff; --h4: #2f63f5; --h5: #1034b5; }
@@ -563,6 +565,16 @@ try {
       <div class="d-top" id="dfTabs" style="justify-content:flex-start;gap:6px"></div>
       <div id="dfBody"><div class="d-empty">Loading...</div></div>
       <div class="d-err" id="dfErr" hidden></div>
+    </section>
+    <section class="dash" id="lb" hidden>
+      <div class="d-top">
+        <button type="button" class="d-btn" id="lbBack">&larr; Back to map</button>
+        <h1>Leaderboards &middot; Base</h1>
+        <span class="d-src" id="lbUpdated"></span>
+      </div>
+      <div class="d-top" id="lbTabs" style="justify-content:flex-start;gap:6px"></div>
+      <div id="lbBody"><div class="d-empty">Loading...</div></div>
+      <div class="d-err" id="lbErr" hidden></div>
     </section>
   </main>
 
@@ -2158,10 +2170,10 @@ try {
   }
 
   var wcEl = document.getElementById("wc");
-  var HASHES = { 0: "dashboard", 1: "wallet", 2: "network", 3: "token", 4: "defi" };
+  var HASHES = { 0: "dashboard", 1: "wallet", 2: "network", 3: "token", 4: "defi", 5: "leaderboards" };
   function mark(i) { Array.prototype.forEach.call(items, function (li, k) { li.classList.toggle("cur", k === i); }); }
-  var naEl = document.getElementById("na"), tkEl = document.getElementById("tk"), dfEl = document.getElementById("df");
-  function hideViews() { dash.hidden = true; if (wcEl) wcEl.hidden = true; if (naEl) naEl.hidden = true; if (tkEl) tkEl.hidden = true; if (dfEl) dfEl.hidden = true; shown = false; clearInterval(timer); }
+  var naEl = document.getElementById("na"), tkEl = document.getElementById("tk"), dfEl = document.getElementById("df"), lbEl = document.getElementById("lb");
+  function hideViews() { dash.hidden = true; if (wcEl) wcEl.hidden = true; if (naEl) naEl.hidden = true; if (tkEl) tkEl.hidden = true; if (dfEl) dfEl.hidden = true; if (lbEl) lbEl.hidden = true; shown = false; clearInterval(timer); }
   function enter(i) { pz.hidden = true; if (cap) cap.hidden = true; if (stage) stage.classList.add("in-view"); mark(i); window.scrollTo(0, 0); }
   function showDash() {
     hideViews(); enter(0);
@@ -2172,6 +2184,7 @@ try {
   function showWallet() { hideViews(); enter(1); wcEl.hidden = false; }
   function showTok() { hideViews(); enter(3); tkEl.hidden = false; document.dispatchEvent(new CustomEvent("tk:show")); }
   function showDefi() { hideViews(); enter(4); dfEl.hidden = false; document.dispatchEvent(new CustomEvent("df:show")); }
+  function showLb() { hideViews(); enter(5); lbEl.hidden = false; document.dispatchEvent(new CustomEvent("lb:show")); }
   function showNet() { hideViews(); enter(2); naEl.hidden = false; document.dispatchEvent(new CustomEvent("na:show")); }
   function showMap() {
     hideViews(); pz.hidden = false; if (cap) cap.hidden = false;
@@ -2188,10 +2201,11 @@ try {
     else if (location.hash === "#network" && naEl) showNet();
     else if (location.hash === "#token" && tkEl) showTok();
     else if (location.hash === "#defi" && dfEl) showDefi();
+    else if (location.hash === "#leaderboards" && lbEl) showLb();
     else showMap();
   }
   function openSection(i) {
-    if (HASHES[i] !== undefined && (i !== 1 || wcEl) && (i !== 2 || naEl) && (i !== 3 || tkEl) && (i !== 4 || dfEl)) { if (location.hash !== "#" + HASHES[i]) location.hash = HASHES[i]; else route(); }
+    if (HASHES[i] !== undefined && (i !== 1 || wcEl) && (i !== 2 || naEl) && (i !== 3 || tkEl) && (i !== 4 || dfEl) && (i !== 5 || lbEl)) { if (location.hash !== "#" + HASHES[i]) location.hash = HASHES[i]; else route(); }
     else say(NAMES[i] + " is coming soon");
   }
 
@@ -3581,6 +3595,152 @@ try {
   var rt = 0;
   window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (!df.hidden && data) render(); }, 200); });
   $("dfBack").addEventListener("click", function () { location.hash = "map"; });
+  tabs();
+})();
+</script>
+<script>
+(function () {
+  var API = "https://gm-gas.vahid-0b6.workers.dev/leaderboard";
+  var lb = document.getElementById("lb");
+  if (!lb) return;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function compact(n) { if (n === null || n === undefined || !isFinite(n)) return "-"; var a = Math.abs(n); if (a >= 1e9) return (n / 1e9).toFixed(2) + "B"; if (a >= 1e6) return (n / 1e6).toFixed(2) + "M"; if (a >= 1e4) return (n / 1e3).toFixed(1) + "K"; return Math.round(n).toLocaleString("en-US"); }
+  function usd(n) { return n === null || n === undefined || !isFinite(n) ? "-" : "$" + compact(n); }
+  function pct(n) { return n === null || n === undefined || !isFinite(n) ? "-" : (n >= 0 ? "+" : "") + n.toFixed(2) + "%"; }
+  function pc(n) { return n === null || n === undefined || !isFinite(n) ? "" : n >= 0 ? "up" : "down"; }
+  function short(a) { return a.slice(0, 6) + "..." + a.slice(-4); }
+  function ago(ms) { if (!ms) return "-"; var m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
+  function tile(l, v, s) { return '<div class="d-tile"><div class="l">' + esc(l) + '</div><div class="v">' + esc(v) + '</div><div class="s">' + esc(s || "") + "</div></div>"; }
+  function sec(t, s) { return '<div class="d-sec"><h2>' + esc(t) + '</h2><span class="d-src">' + esc(s || "") + "</span></div>"; }
+  function tbl(head, rows) { return '<div class="d-scroll"><table class="d-table"><tr>' + head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></div>"; }
+  function getJson(u, ms) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 30000);
+    return fetch(u, { signal: c.signal, cache: "no-store" }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j && j.error ? j.error : "http " + r.status); return j; }); }).finally(function () { clearTimeout(t); });
+  }
+
+  var CATS = [["activity", "Activity"], ["consistency", "Consistency"], ["early", "Early Adopters"], ["diverse", "Most Diverse"], ["rising", "Rising Wallets"], ["dex", "DEX Traders"], ["defi", "DeFi"], ["nft", "NFT"], ["gm", "GM Rank"], ["newcomers", "Newcomers"], ["comeback", "Comeback"], ["explorers", "Ecosystem Explorers"], ["multiprotocol", "Multi-Protocol"], ["bridge", "Bridge Users"]];
+  var PERIODS = [["24h", "24H"], ["7d", "7D"], ["30d", "30D"], ["90d", "90D"], ["1y", "1Y"], ["all", "All"]];
+  var FILTERS = [["all", "All wallets"], ["defi", "DeFi"], ["nft", "NFT"], ["dex", "DEX"], ["bridge", "Bridge"], ["smart", "Smart wallets"]];
+  var TIMED = { activity: 1, rising: 1, newcomers: 1, comeback: 1 };
+  var TIER = { S: "#d4a20a", A: "#7c5cf0", B: "#1753f2", C: "#16a34a", D: "#8a94a6" };
+  var view = "wallets", cat = "activity", period = "30d", filter = "all", limit = 25, sus = false, q = "", data = null, pdata = null, cdata = null, wdata = null, csort = "users", seq = 0;
+  var WKEY = "gmgn_watch";
+
+  function watch() { try { var a = JSON.parse(localStorage.getItem(WKEY) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return /^0x[0-9a-f]{40}$/.test(x); }).slice(0, 30) : []; } catch (e) { return []; } }
+  function saveWatch(a) { try { localStorage.setItem(WKEY, JSON.stringify(a.slice(0, 30))); } catch (e) {} }
+  function eff() { return TIMED[cat] ? period : "all"; }
+  function btn(attr, val, label, on, extra) { return '<button type="button" class="d-btn sm' + (on ? " on" : "") + '" ' + attr + '="' + val + '"' + (extra || "") + ">" + label + "</button>"; }
+  function walletLink(a) { return '<a href="#wallet" class="wc-addr lb-open" data-a="' + a + '" title="Open this wallet in Wallet Analytics">' + short(a) + '</a> <a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/address/' + a + '" title="Basescan">&#8599;</a>'; }
+  function star(a) { var on = watch().indexOf(a) >= 0; return '<button type="button" class="d-btn sm lb-star" data-a="' + a + '" title="Watchlist">' + (on ? "&#9733;" : "&#9734;") + "</button>"; }
+  function tier(t, partial) { return '<b style="color:' + (TIER[t] || "inherit") + '">' + t + "</b>" + (partial ? ' <span class="d-src">partial</span>' : ""); }
+  function change(r, hasPrev) { if (!r.prev) return '<span class="d-src">' + (hasPrev ? "new" : "-") + "</span>"; if (r.prev > r.rank) return '<span class="up">&#9650; ' + (r.prev - r.rank) + "</span>"; if (r.prev < r.rank) return '<span class="down">&#9660; ' + (r.rank - r.prev) + "</span>"; return "&ndash;"; }
+  function rowCells(r, hasPrev) {
+    return [String(r.rank), change(r, hasPrev), walletLink(r.addr) + " " + star(r.addr) + (r.sus ? ' <span class="down" title="' + esc(r.sus) + '">suspicious</span>' : "")].concat(r.cols.map(esc), ["<b>" + r.gm + "</b> " + tier(r.tier, r.partial), '<span class="d-src">' + esc(r.badges.join(", ") || "-") + "</span>"]);
+  }
+
+  function viewWallets() {
+    var d = data;
+    if (!d) return '<div class="d-empty">Loading the rankings...</div>';
+    var h = '<div class="d-tiles">' + [tile("Timeframe", eff() === "all" ? "All time" : eff().toUpperCase(), TIMED[cat] ? "" : "this ranking uses all history"), tile("Transactions", compact(d.windowTx), "of all tracked wallets"), tile("Tracked wallets", String(d.tracked), "checked on this site"), tile("In this ranking", String(d.eligible), d.suspicious && !sus ? d.suspicious + " suspicious hidden" : "")].join("") + "</div>";
+    h += sec("Ranking category", "") + '<div class="d-top" style="justify-content:flex-start;gap:6px;margin:0 0 6px">' + CATS.map(function (c) { return btn("data-cat", c[0], c[1], cat === c[0]); }).join("") + "</div>";
+    h += sec("Time period", TIMED[cat] ? "" : "does not apply to this ranking") + '<div class="d-top" style="justify-content:flex-start;gap:6px;margin:0 0 6px;' + (TIMED[cat] ? "" : "opacity:0.45") + '">' + PERIODS.map(function (p) { return btn("data-p", p[0], p[1], eff() === p[0]); }).join("") + "</div>";
+    h += sec("Filters", "") + '<div class="d-top" style="justify-content:flex-start;gap:6px;margin:0 0 6px">' + FILTERS.map(function (f) { return btn("data-f", f[0], f[1], filter === f[0]); }).join("") + '<span style="flex:1"></span>' + [25, 100, 500, 1000].map(function (n) { return btn("data-l", n, "Top " + n, limit === n); }).join("") + btn("data-sus", "1", sus ? "Suspicious: shown" : "Suspicious: hidden", sus) + btn("data-export", "1", "Export CSV", false) + "</div>";
+    h += '<div class="wc-form"><input id="lbQ" type="text" placeholder="Find a wallet in this ranking (0x...)" autocomplete="off" spellcheck="false" value="' + esc(q) + '"><button type="button" class="d-btn on" id="lbFind">Find</button></div>';
+    if (d.me) {
+      if (d.me.ranked) h += '<div class="d-card" style="margin-bottom:10px"><div class="d-card-h"><span class="t">Rank ' + d.me.row.rank + " of " + d.me.of + "</span></div>" + tbl(["Rank", "Change", "Wallet"].concat(d.heads, ["GM score", "Badges"]), [rowCells(d.me.row, d.hasPrev)]) + "</div>";
+      else h += '<div class="d-card" style="margin-bottom:10px"><div class="d-card-h"><span class="t">Not ranked here</span></div><div class="d-note" style="margin:0">' + esc(d.me.reason) + '.</div><div style="margin-top:8px"><a href="#wallet" class="d-btn sm on lb-open" data-a="' + esc(q.toLowerCase()) + '" style="text-decoration:none">Check this wallet in Wallet Analytics</a></div></div>';
+    }
+    if (!d.tracked) h += '<div class="d-card d-empty">No wallet has been checked on this site yet. Check a wallet in Wallet Analytics and it will appear here.</div>';
+    else if (!d.rows.length) h += '<div class="d-card d-empty">No wallet matches this ranking and these filters yet. Rankings such as DEX, DeFi, NFT and Bridge need the wallet analysis to have finished for that wallet.</div>';
+    else h += '<div class="d-card">' + tbl(["Rank", "Change", "Wallet"].concat(d.heads, ["GM score", "Badges"]), d.rows.map(function (r) { return rowCells(r, d.hasPrev); })) + "</div>";
+    h += '<div class="d-note">Only wallets that were checked on this site are ranked (' + d.tracked + " so far). Each wallet is refreshed when somebody checks it again, and the site re-reads the oldest ones automatically in the background, so numbers can be hours or days old (see the last check in the Watchlist tab). Last update " + ago(d.updated) + ". Data coverage: " + d.coverage.classified + " wallets have contract categories, " + d.coverage.swaps + " have DEX trades and " + d.coverage.nft + " have NFT data; the DEX, DeFi, NFT, Explorers, Multi-Protocol and Bridge rankings only include those wallets. A wallet needs at least 5 transactions. The ranking is by address, not by person, and one person can own many wallets. Change compares with the ranking saved about a day earlier" + (d.hasPrev ? "" : " (not available yet)") + ". Daily numbers use UTC days, so 24H means the current UTC day. Wash trading and duplicate activity are not detected; suspicious wallets are only labelled, never called bots with certainty.</div>";
+    h += '<details class="d-card" style="margin-top:10px"><summary style="cursor:pointer"><b>How the GM score, badges and suspicious labels work</b></summary><div class="d-note">GM score is the site\'s own measure from 0 to 1000, not an airdrop or eligibility prediction. Weights: Activity 25%, Consistency 20%, Contract Diversity 20%, Ecosystem Participation 20%, Wallet History 15%. Inside each part: activity grows with the logarithm of transactions (full marks at 2000); consistency mixes active months (12 is full), longest streak (30 days) and active days (180); diversity mixes unique contracts (50) and categories used (5); ecosystem mixes DeFi transactions (200), protocols (8), bridge use and NFT use; history mixes age (2 years) and being an early adopter. Tiers: S 900-1000, A 750-899, B 550-749, C 300-549, D 0-299. "Partial" means the contract categories of that wallet are not known yet, so the diversity and ecosystem parts are low. The weights are a first proposal and may change after real data is seen.<br><br>Badges: Early Adopter = first activity before 2024-02-09; DeFi Explorer = 20+ DeFi/DEX transactions on 3+ protocols; NFT Collector = 5+ NFTs held or minted; Consistent User = 6+ active months and a 7-day streak; Multi-Protocol User = 8+ protocols; Active Trader = 50+ DEX transactions; Smart Wallet User = smart account or EIP-7702 delegation seen.<br><br>Suspicious = 150+ transactions per active day, or 85%+ of 300+ transactions in one hour of the day, or 500+ transactions in 3 days or less. This is a warning label only: it can hit busy but real wallets.</div></details>';
+    return h;
+  }
+  function viewProtocols() {
+    var d = pdata;
+    if (!d) return '<div class="d-empty">Loading protocols...</div>';
+    if (d.pending) return '<div class="d-card d-empty">The protocol list is loading for the first time. This page retries by itself.</div>';
+    var t = function (rows, head, f) { return rows && rows.length ? '<div class="d-card">' + tbl(["#"].concat(head), rows.map(function (r, i) { return [String(i + 1)].concat(f(r)); })) + "</div>" : '<div class="d-card d-empty">Not available right now.</div>'; };
+    return sec("Top protocols by TVL", "source: DefiLlama, TVL on Base") + t(d.tvl, ["Protocol", "Category", "TVL"], function (r) { return [esc(r.name), esc(r.cat), usd(r.tvl)]; }) +
+      sec("Top protocols by fees", "24h, among the 30 largest by TVL") + t(d.fees, ["Protocol", "Fees 24h", "TVL"], function (r) { return [esc(r.name), usd(r.fees), usd(r.tvl)]; }) +
+      sec("Fastest weekly TVL growth", "7 days, DefiLlama number for all chains, TVL of $1M or more") + t(d.growth, ["Protocol", "TVL 7d (all chains)", "TVL on Base"], function (r) { return [esc(r.name), '<span class="' + pc(r.ch7) + '">' + pct(r.ch7) + "</span>", usd(r.tvl)]; }) +
+      sec("Top DEXs by volume", "24h, source: DefiLlama") + t(d.dex, ["DEX", "Volume 24h", "Volume 7d", "Share"], function (r) { return [esc(r.name), usd(r.v24), usd(r.v7), r.share === null ? "-" : r.share.toFixed(1) + "%"]; }) +
+      '<div class="d-note">These rankings cover the whole network (not only wallets checked here). Rankings by number of active users need an indexer and are not included.</div>';
+  }
+  function viewContracts() {
+    var d = cdata;
+    if (!d) return '<div class="d-empty">Loading contracts...</div>';
+    var h = '<div class="d-top" style="justify-content:flex-start;gap:6px;margin:0 0 6px">' + btn("data-cs", "users", "Most users", csort === "users") + btn("data-cs", "interactions", "Most interactions", csort === "interactions") + "</div>";
+    h += d.rows.length ? '<div class="d-card">' + tbl(["#", "Contract", "Users", "Interactions"], d.rows.map(function (r, i) { return [String(i + 1), '<a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/address/' + r.a + '">' + esc(r.name || short(r.a)) + "</a>", String(r.users), compact(r.n)]; })) + "</div>" : '<div class="d-card d-empty">No data yet.</div>';
+    return h + '<div class="d-note">Contracts most used by the ' + d.tracked + " wallets checked on this site (each wallet adds its 12 most used contracts). This is not a ranking of the whole network. Growth and daily transactions per contract need an indexer and are not included.</div>";
+  }
+  function viewWatch() {
+    var a = watch();
+    if (!a.length) return '<div class="d-card d-empty">Your watchlist is empty. Tap the star next to a wallet in the Wallets tab to follow it.</div>';
+    if (!wdata) return '<div class="d-empty">Loading your watchlist...</div>';
+    return '<div class="d-card">' + tbl(["Wallet", "GM rank", "GM score", "Activity rank", "Tx 7D", "Tx 30D", "Badges", "Last check", ""], wdata.rows.map(function (r) {
+      if (!r.found) return [walletLink(r.addr), "-", "-", "-", "-", "-", '<span class="d-src">not checked on this site yet</span>', "-", star(r.addr)];
+      var g = function (c, p) { return compact(c) + ' <span class="' + pc(c - p) + '">(' + (p ? pct((c / p - 1) * 100) : "new") + ")</span>"; };
+      return [walletLink(r.addr) + (r.sus ? ' <span class="down" title="' + esc(r.sus) + '">suspicious</span>' : ""), r.rankGm ? "#" + r.rankGm : "-", "<b>" + r.gm + "</b> " + tier(r.tier, r.partial), r.rankAct ? "#" + r.rankAct : "-", g(r.c7, r.p7), g(r.c30, r.p30), '<span class="d-src">' + esc(r.badges.join(", ") || "-") + "</span>", ago(r.at), star(r.addr)];
+    })) + '</div><div class="d-note">The watchlist is saved in this browser only. Tx 7D and Tx 30D compare with the period before, as of the last time each wallet was checked.</div>';
+  }
+  var TABS = [["wallets", "Wallets"], ["protocols", "Protocols"], ["contracts", "Contracts"], ["watch", "Watchlist"]];
+  function tabs() { $("lbTabs").innerHTML = TABS.map(function (t) { return '<button type="button" class="d-btn' + (t[0] === view ? " on" : "") + '" data-v="' + t[0] + '">' + t[1] + (t[0] === "watch" ? " (" + watch().length + ")" : "") + "</button>"; }).join(""); }
+  function render() {
+    tabs();
+    $("lbBody").innerHTML = view === "wallets" ? viewWallets() : view === "protocols" ? viewProtocols() : view === "contracts" ? viewContracts() : viewWatch();
+    $("lbUpdated").textContent = data && view === "wallets" ? "Updated " + ago(data.updated) : "";
+  }
+  function setErr(m) { var e = $("lbErr"); e.hidden = !m; e.textContent = m || ""; }
+  function load() {
+    var my = ++seq; setErr("");
+    if (view === "wallets") {
+      var u = API + "?cat=" + cat + "&period=" + eff() + "&filter=" + filter + "&limit=" + limit + (sus ? "&sus=1" : "") + (/^0x[0-9a-fA-F]{40}$/.test(q) ? "&addr=" + q.toLowerCase() : "");
+      getJson(u, 30000).then(function (j) { if (my !== seq) return; data = j; render(); }).catch(function (e) { if (my !== seq) return; setErr("Could not load the rankings: " + (e.message || e)); });
+    } else if (view === "protocols") {
+      getJson(API + "/protocols", 30000).then(function (j) { if (my !== seq) return; pdata = j; render(); if (j.pending) setTimeout(function () { if (!lb.hidden && view === "protocols") load(); }, 8000); }).catch(function (e) { if (my !== seq) return; setErr("Could not load protocols: " + (e.message || e)); });
+    } else if (view === "contracts") {
+      getJson(API + "/contracts?sort=" + csort, 30000).then(function (j) { if (my !== seq) return; cdata = j; render(); }).catch(function (e) { if (my !== seq) return; setErr("Could not load contracts: " + (e.message || e)); });
+    } else {
+      var a = watch(); wdata = null; render();
+      if (!a.length) return;
+      getJson(API + "?addrs=" + a.join(","), 30000).then(function (j) { if (my !== seq) return; wdata = j; render(); }).catch(function (e) { if (my !== seq) return; setErr("Could not load the watchlist: " + (e.message || e)); });
+    }
+  }
+  function exportCsv() {
+    if (!data || !data.rows.length) { setErr("Nothing to export yet."); return; }
+    var c = function (s) { return '"' + String(s).replace(/"/g, '""') + '"'; };
+    var lines = [["Rank", "Wallet"].concat(data.heads, ["GM score", "Tier", "Badges"]).map(c).join(",")].concat(data.rows.map(function (r) { return [r.rank, r.addr].concat(r.cols, [r.gm, r.tier, r.badges.join("; ")]).map(c).join(","); }));
+    var b = new Blob([lines.join("\n")], { type: "text/csv" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(b); a.download = "base-leaderboard-" + data.cat + ".csv"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+  }
+  function openWallet(addr) {
+    location.hash = "wallet";
+    setTimeout(function () { var i = $("wcInput"), g = $("wcGo"); if (i && g) { i.value = addr; g.click(); } }, 80);
+  }
+  lb.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-cat],[data-p],[data-f],[data-l],[data-sus],[data-export],[data-v],[data-cs],.lb-star,.lb-open,#lbFind");
+    if (!el) return;
+    if (el.classList.contains("lb-open")) { e.preventDefault(); if (el.getAttribute("data-a")) openWallet(el.getAttribute("data-a")); return; }
+    if (el.classList.contains("lb-star")) { var a = el.getAttribute("data-a"), w = watch(), k = w.indexOf(a); if (k >= 0) w.splice(k, 1); else w.push(a); saveWatch(w); if (view === "watch") load(); else render(); return; }
+    if (el.id === "lbFind") { q = ($("lbQ").value || "").trim(); if (q && !/^0x[0-9a-fA-F]{40}$/.test(q)) { setErr("Enter a valid 0x wallet address."); return; } load(); return; }
+    if (el.getAttribute("data-v")) { view = el.getAttribute("data-v"); render(); load(); return; }
+    if (el.getAttribute("data-cat")) { cat = el.getAttribute("data-cat"); if (TIMED[cat] && period === "all") period = cat === "activity" ? "30d" : "90d"; }
+    else if (el.getAttribute("data-p")) { if (!TIMED[cat]) return; period = el.getAttribute("data-p"); }
+    else if (el.getAttribute("data-f")) filter = el.getAttribute("data-f");
+    else if (el.getAttribute("data-l")) limit = +el.getAttribute("data-l");
+    else if (el.getAttribute("data-sus")) sus = !sus;
+    else if (el.getAttribute("data-export")) { exportCsv(); return; }
+    else if (el.getAttribute("data-cs")) csort = el.getAttribute("data-cs");
+    render(); load();
+  });
+  lb.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target && e.target.id === "lbQ") $("lbFind").click(); });
+  $("lbBack").addEventListener("click", function () { location.hash = "map"; });
+  document.addEventListener("lb:show", function () { render(); load(); });
+  setInterval(function () { if (!lb.hidden && !document.hidden && view === "wallets") load(); }, 120000);
   tabs();
 })();
 </script>
