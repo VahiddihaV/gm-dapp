@@ -203,6 +203,9 @@ try {
 
   .d-scroll { overflow-x: auto; }
   .d-table .d-sub { display: block; font-size: 11px; color: var(--d-mut); }
+  .d-table td:first-child { overflow-wrap: anywhere; min-width: 0; }
+  .d-table th { white-space: nowrap; }
+  .d-card { overflow-x: auto; }
 
   /* ===== Wallet Checker view ===== */
   .wc { --h0: rgba(16,24,40,0.07); --h1: #cfe0ff; --h2: #9dbcff; --h3: #5f8dff; --h4: #2f63f5; --h5: #1034b5; }
@@ -2475,13 +2478,18 @@ try {
     if (ethUsd) rows.push({ n: "ETH", v: ethUsd, amt: ethAmt });
     (p.tokens || []).forEach(function (t) { rows.push({ n: t.sym, v: t.usd, amt: t.amt }); });
     rows.sort(function (x, y) { return y.v - x.v; });
-    var h = '<div class="d-tiles">' + [tile("Total value", usd(total), "ETH + priced tokens"), tile("ETH", usd(ethUsd), ethAmt === null ? "" : ethAmt.toFixed(4) + " ETH"), tile("Priced tokens", usd(tokUsd), (p.pricedCount || 0) + " tokens"), tile("Tokens without a price", String(p.unpriced || 0), "not counted, often spam or tiny")].join("") + "</div>";
+    var h = '<div class="d-tiles">' + [tile("Total value", usd(total), "ETH + priced tokens"), tile("ETH", usd(ethUsd), ethAmt === null ? "" : ethAmt.toFixed(4) + " ETH"), tile("Priced tokens", usd(tokUsd), (p.pricedCount || 0) + " tokens"), tile("Tokens without a price", String(p.unpriced || 0), "listed below, not in the total")].join("") + "</div>";
     if (rows.length && total > 0) {
       var top = rows.slice(0, 7), rest = rows.slice(7).reduce(function (s, r) { return s + r.v; }, 0);
       if (rest > 0) top.push({ n: "Others", v: rest });
       h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Portfolio allocation</span></div><div class="wc-bar">' + top.map(function (r, i) { return '<span style="width:' + (r.v / total * 100).toFixed(2) + "%;background:" + PAL[i % PAL.length] + '" title="' + esc(r.n) + '"></span>'; }).join("") + "</div>";
       h += '<table class="d-table"><tr><th>Asset</th><th>Amount</th><th>Value</th><th>Share</th></tr>' + top.map(function (r, i) { return '<tr><td><span class="wc-dot" style="background:' + PAL[i % PAL.length] + '"></span>' + esc(r.n) + "</td><td>" + (r.amt === undefined ? "" : compact(r.amt)) + "</td><td>" + usd(r.v) + "</td><td>" + (r.v / total * 100).toFixed(1) + "%</td></tr>"; }).join("") + "</table></div>";
     } else h += '<div class="d-card d-empty" style="margin-top:10px">No priced assets found.</div>';
+    var oth = p.others || [];
+    if (oth.length) {
+      var clean = oth.filter(function (t) { return !t.spam; }), spam = oth.length - clean.length;
+      h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Tokens without a market price (' + (p.unpriced || oth.length) + ')</span><span class="d-src">' + spam + ' look like spam</span></div><div class="d-scroll"><table class="d-table"><tr><th>Token</th><th>Amount</th></tr>' + clean.slice(0, 40).map(function (t) { return '<tr><td><a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/token/' + t.a + '">' + esc(t.sym) + "</a></td><td>" + (t.amt === null ? "-" : compact(t.amt)) + "</td></tr>"; }).join("") + "</table></div><div class=\"d-note\">These tokens have no price on DefiLlama or GeckoTerminal, so they are not in the total or the allocation. Basescan and DeBank also list them (DeBank hides most spam). Tokens whose name looks like an ad or a link are left out of this list." + (p.tokensTruncated ? " This wallet holds more than 300 tokens, so the list is cut." : "") + "</div></div>";
+    }
     var n = p.nft;
     if (n) {
       var lp = n.top.filter(function (c) { return /position|liquidity|slipstream|nonfungible/i.test(c.name); });
@@ -2578,14 +2586,27 @@ try {
     h += '<div class="d-note">The type (lending, staking, liquidity, perpetuals) is guessed from keywords in the contract name, so it can be wrong or end up in Other DeFi. The value in receipt, staking and LP tokens is only what this wallet holds today in tokens whose symbol looks like a deposit receipt (for example aBasUSDC, mwUSDC, wstETH or an AMM pool token). Positions that issue no token, and amounts withdrawn earlier, are not included, so this is not the total deposited over time.</div>';
     box.innerHTML = h;
   }
+  function bpName(n) {
+    var s = String(n || "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_\-.]/g, " ").trim();
+    if (!s || /^0x/i.test(s)) return "Unnamed bridge contract";
+    if (/base (l2|standard|official)|l2 cross|l2 to l1|standard bridge|message passer|optimism ?portal/i.test(s)) return "Base official bridge";
+    var w = s.split(/\s+/), k = w[0].toLowerCase();
+    if (/^(l1|l2|v\d+|the|bridge|cross|chain)$/.test(k) && w[1]) k = k + " " + w[1].toLowerCase();
+    var al = { lifi: "LI.FI", li: "LI.FI", layerzero: "LayerZero", debridge: "deBridge", cbridge: "cBridge", spoke: "Across", spokepool: "Across" };
+    return al[k] || k.charAt(0).toUpperCase() + k.slice(1);
+  }
   function renderBridge() {
     var box = $("wcBridge"); if (!box || !st) return;
     if (!CT) { box.innerHTML = '<div class="d-card d-empty">Waiting for the contract classification...</div>'; return; }
     var o = CT.activity.Bridge, price = st.d.price || 0, bi = BI, br = BR, inEth = bi ? bi.eth : null, outEth = o.eth, offOut = CT.officialOut || 0, tk = bi && bi.tokens;
     var firsts = [o.first === null ? null : o.first * DAY, bi && bi.first ? bi.first : null, br && br.first ? br.first : null].filter(function (x) { return x; }), lasts = [o.last === null ? null : o.last * DAY, bi && bi.last ? bi.last : null, br && br.last ? br.last : null].filter(function (x) { return x; });
-    var names = (CT.bridgeNames || []).concat(bi && bi.bridges ? bi.bridges.map(function (b) { return b.name; }) : []).concat(br && br.tools ? br.tools.map(function (t) { return t.name; }) : []), seen = {}, uniq = [];
-    names.forEach(function (n) { var k = String(n).replace(/([a-z0-9])([A-Z])/g, "$1 $2").trim().split(/\\s+/)[0].toLowerCase(); if (!seen[k]) { seen[k] = 1; uniq.push(n); } });
-    var protoN = Math.max(uniq.length, CT.bridgeProtocols || 0);
+    var P = {};
+    function ent(n) { var k = bpName(n); return P[k] || (P[k] = { name: k, contracts: {}, out: 0, inn: 0, xfer: 0 }); }
+    (CT.bridgeList || []).forEach(function (b) { var e = ent(b.name); e.contracts[b.name] = 1; e.out += b.n; });
+    (bi && bi.bridges ? bi.bridges : []).forEach(function (b) { var e = ent(b.name); e.contracts[b.name] = 1; e.inn += b.count; });
+    (br && br.tools ? br.tools : []).forEach(function (t) { var e = ent(t.name); e.xfer += t.count; });
+    var plist = Object.keys(P).map(function (k) { return P[k]; }).sort(function (x, y) { return (y.out + y.inn + y.xfer) - (x.out + x.inn + x.xfer); }), protoN = plist.length;
+    var uniq = plist.map(function (p) { return p.name; });
     var chains = function (side) { return side && side.chains && side.chains.length ? side.chains.slice(0, 3).map(function (c) { return c.name; }).join(", ") : null; };
     var src = chains(br && br.in) || (bi && bi.official ? "Ethereum" : null), dst = chains(br && br.out) || (offOut ? "Ethereum" : null);
     var apiTxt = br ? br.in.count + " in, " + br.out.count + " out" : (BRERR ? "unavailable" : "...");
@@ -2599,11 +2620,12 @@ try {
       tile("Value moved (Relay, LI.FI)", br ? usd(br.in.usd + br.out.usd) : "-", "USD at transfer time"),
       tile("Source network", src || "Not detected", chains(br && br.in) ? "from the transfers found" : src ? "official bridge deposits" : "no transfer data"),
       tile("Destination network", dst || "Not detected", chains(br && br.out) ? "from the transfers found" : dst ? "official bridge withdrawals" : "no transfer data"),
-      tile("Bridge protocols used", String(protoN), uniq.slice(0, 6).join(", ") + (uniq.length > 6 ? " +" + (uniq.length - 6) + " more" : "")),
+      tile("Bridge protocols used", String(protoN), "all of them are listed in the table below"),
       tile("First bridge activity", firsts.length ? msStr(Math.min.apply(null, firsts)) : "-"),
       tile("Last bridge activity", lasts.length ? msStr(Math.max.apply(null, lasts)) : "-")
     ]);
     if (br && br.recent && br.recent.length) h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Latest cross-chain transfers</span></div><div class="d-scroll"><table class="d-table"><tr><th>Date</th><th>Direction</th><th>Route</th><th>Bridge</th><th>Value</th></tr>' + br.recent.map(function (r) { return "<tr><td>" + (r.ts ? msStr(r.ts) : "-") + '</td><td class="' + (r.dir === "in" ? "up" : "down") + '">' + (r.dir === "in" ? "in" : "out") + "</td><td>" + esc(r.from) + " &gt; " + esc(r.to) + "</td><td>" + esc(r.tool) + "</td><td>" + (r.usd === null ? "-" : usd(r.usd)) + "</td></tr>"; }).join("") + "</table></div></div>";
+    if (plist.length) h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Bridge protocols used</span><span class="d-src">contracts of the same protocol are grouped</span></div><div class="d-scroll"><table class="d-table"><tr><th>Protocol</th><th>Contracts</th><th>Sent to (tx)</th><th>Received from (tx)</th><th>Cross-chain transfers</th></tr>' + plist.map(function (p) { return "<tr><td>" + esc(p.name) + "</td><td>" + Object.keys(p.contracts).length + "</td><td>" + (p.out || "-") + "</td><td>" + (p.inn || "-") + "</td><td>" + (p.xfer || "-") + "</td></tr>"; }).join("") + "</table></div></div>";
     var er = []; if (br && br.errors) Object.keys(br.errors).forEach(function (k) { er.push(k + " (" + String(br.errors[k]).slice(0, 50) + ")"); }); if (BRERR) er.push(BRERR.slice(0, 60));
     h += '<div class="d-note">Three sources are combined. On-chain: ETH and tokens that bridge contracts paid out to this wallet, read from Blockscout' + (bi ? " (" + bi.scanned + " incoming internal transfers and " + (tk ? tk.scanned : 0) + " token transfers scanned, " + bi.checked + " sender contracts checked)" : "") + ". Relay and LI.FI: transfers between Base and other chains that these two services list for this address, with the route and the USD value; other bridges are not in this list, and a transfer can only be matched to the wallet that signed it. Bridge out is every transaction this wallet sent to a contract recognised as a bridge. Token deposits minted by the official bridge cannot be told apart from other mints and are not counted. A 0 does not prove the wallet never bridged." + (er.length ? " Some sources did not answer: " + esc(er.join("; ")) + "." : "") + (bi && bi.truncated ? " Very old internal transactions were not read." : "") + "</div>";
     box.innerHTML = h;
