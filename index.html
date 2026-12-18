@@ -206,6 +206,8 @@ try {
   .d-table td:first-child { overflow-wrap: anywhere; min-width: 0; }
   .d-table th { white-space: nowrap; }
   .d-card { overflow-x: auto; }
+  details.d-card > summary { outline: none; }
+  .d-btn { text-decoration: none; }
 
   /* ===== Wallet Checker view ===== */
   .wc { --h0: rgba(16,24,40,0.07); --h1: #cfe0ff; --h2: #9dbcff; --h3: #5f8dff; --h4: #2f63f5; --h5: #1034b5; }
@@ -298,9 +300,9 @@ try {
       <li data-i="2" tabindex="0"><span class="pz-n">3.</span> Network Analytics</li>
       <li data-i="3" tabindex="0"><span class="pz-n">4.</span> Token Analytics</li>
       <li data-i="4" tabindex="0"><span class="pz-n">5.</span> DeFi Analytics</li>
-      <li data-i="5" tabindex="0"><span class="pz-n">6.</span> Leaderboards</li>
+      <li data-i="5" tabindex="0"><span class="pz-n">6.</span> NFT Analytics</li>
       <li data-i="6" tabindex="0"><span class="pz-n">7.</span> Builder Analytics</li>
-      <li data-i="7" tabindex="0"><span class="pz-n">8.</span> NFT Analytics</li>
+      <li data-i="7" tabindex="0"><span class="pz-n">8.</span> Leaderboards</li>
     </ol>
   </nav>
   <main class="pz-wrap">
@@ -380,7 +382,7 @@ try {
         <path class="pz-edge" d="M327.0,368.0L448.0,368.0C463.0,368.0 472.0,371.0 472.0,384.0C472.0,396.0 446.0,398.0 446.0,416.0A45.0,45.0 0 0 0 536.0,416.0C536.0,398.0 510.0,396.0 510.0,384.0C510.0,371.0 519.0,368.0 534.0,368.0L655.0,368.0L655.0,509.0C655.0,524.0 658.0,533.0 671.0,533.0C683.0,533.0 685.0,507.0 703.0,507.0A45.0,45.0 0 0 1 703.0,597.0C685.0,597.0 683.0,571.0 671.0,571.0C658.0,571.0 655.0,580.0 655.0,595.0L655.0,736.0L327.0,736.0L327.0,595.0C327.0,580.0 324.0,571.0 311.0,571.0C299.0,571.0 297.0,597.0 279.0,597.0A45.0,45.0 0 0 1 279.0,507.0C297.0,507.0 299.0,533.0 311.0,533.0C324.0,533.0 327.0,524.0 327.0,509.0L327.0,368.0Z"/>
         <g class="pz-pend" style="--d:-0.65s;transform-origin:491px 452px">
           <g class="pz-dots"><circle cx="491" cy="478" r="4.6"/><circle cx="491" cy="520" r="4.6"/></g>
-          <g class="pz-words"><text x="491" y="563" text-anchor="middle" dominant-baseline="central">LEADERBOARDS</text></g>
+          <g class="pz-words"><text x="491" y="563" text-anchor="middle" dominant-baseline="central">NFT</text><text x="491" y="605" text-anchor="middle" dominant-baseline="central">ANALYTICS</text></g>
         </g>
       </svg>
     </div>
@@ -406,7 +408,7 @@ try {
         <path class="pz-edge" d="M982.0,368.0L1102.5,368.0C1117.5,368.0 1126.5,371.0 1126.5,384.0C1126.5,396.0 1100.5,398.0 1100.5,416.0A45.0,45.0 0 0 0 1190.5,416.0C1190.5,398.0 1164.5,396.0 1164.5,384.0C1164.5,371.0 1173.5,368.0 1188.5,368.0L1309.0,368.0L1309.0,736.0L982.0,736.0L982.0,595.0C982.0,580.0 979.0,571.0 966.0,571.0C954.0,571.0 952.0,597.0 934.0,597.0A45.0,45.0 0 0 1 934.0,507.0C952.0,507.0 954.0,533.0 966.0,533.0C979.0,533.0 982.0,524.0 982.0,509.0L982.0,368.0Z"/>
         <g class="pz-pend" style="--d:-1.55s;transform-origin:1145.5px 452px">
           <g class="pz-dots"><circle cx="1145.5" cy="478" r="4.6"/><circle cx="1145.5" cy="520" r="4.6"/></g>
-          <g class="pz-words"><text x="1145.5" y="563" text-anchor="middle" dominant-baseline="central">NFT</text><text x="1145.5" y="605" text-anchor="middle" dominant-baseline="central">ANALYTICS</text></g>
+          <g class="pz-words"><text x="1145.5" y="563" text-anchor="middle" dominant-baseline="central">LEADERBOARDS</text></g>
         </g>
       </svg>
     </div>
@@ -415,9 +417,9 @@ try {
     <div class="pz-hit" data-i="2" style="clip-path:url(#pz-c3)" tabindex="0" role="button" aria-label="3. Network Analytics"></div>
     <div class="pz-hit" data-i="3" style="clip-path:url(#pz-c4)" tabindex="0" role="button" aria-label="4. Token Analytics"></div>
     <div class="pz-hit" data-i="4" style="clip-path:url(#pz-c5)" tabindex="0" role="button" aria-label="5. DeFi Analytics"></div>
-    <div class="pz-hit" data-i="5" style="clip-path:url(#pz-c6)" tabindex="0" role="button" aria-label="6. Leaderboards"></div>
+    <div class="pz-hit" data-i="5" style="clip-path:url(#pz-c6)" tabindex="0" role="button" aria-label="6. NFT Analytics"></div>
     <div class="pz-hit" data-i="6" style="clip-path:url(#pz-c7)" tabindex="0" role="button" aria-label="7. Builder Analytics"></div>
-    <div class="pz-hit" data-i="7" style="clip-path:url(#pz-c8)" tabindex="0" role="button" aria-label="8. NFT Analytics"></div>
+    <div class="pz-hit" data-i="7" style="clip-path:url(#pz-c8)" tabindex="0" role="button" aria-label="8. Leaderboards"></div>
     </div>
     <div class="pz-caption" id="pzCaption" aria-live="polite">&nbsp;</div>
     <section class="dash" id="dash" hidden>
@@ -563,6 +565,32 @@ try {
       <div class="d-top" id="dfTabs" style="justify-content:flex-start;gap:6px"></div>
       <div id="dfBody"><div class="d-empty">Loading...</div></div>
       <div class="d-err" id="dfErr" hidden></div>
+    </section>
+    <section class="dash" id="lb" hidden>
+      <div class="d-top">
+        <button type="button" class="d-btn" id="lbBack">&larr; Back to map</button>
+        <h1>Leaderboards &middot; Base</h1>
+        <span class="d-src" id="lbUpdated"></span>
+      </div>
+      <div class="d-top" id="lbTabs" style="justify-content:flex-start;gap:6px"></div>
+      <div id="lbBody"><div class="d-empty">Loading...</div></div>
+      <div class="d-err" id="lbErr" hidden></div>
+    </section>
+    <style>
+      .nf-av { width: 26px; height: 26px; border-radius: 7px; object-fit: cover; vertical-align: middle; margin-right: 8px; background: var(--d-grid); display: inline-block; }
+      .nf-l { text-align: center; line-height: 26px; font-size: 12px; font-weight: 700; }
+      .nf-go { color: inherit; font-weight: 600; text-decoration: none; }
+      .nf-go:hover { text-decoration: underline; }
+    </style>
+    <section class="dash" id="nf" hidden>
+      <div class="d-top">
+        <button type="button" class="d-btn" id="nfBack">&larr; Back to map</button>
+        <h1>NFT Analytics &middot; Base</h1>
+        <span class="d-src" id="nfUpdated"></span>
+      </div>
+      <div class="d-top" id="nfTabs" style="justify-content:flex-start;gap:6px"></div>
+      <div id="nfBody"><div class="d-empty">Loading...</div></div>
+      <div class="d-err" id="nfErr" hidden></div>
     </section>
   </main>
 
@@ -1869,7 +1897,7 @@ try {
   var hits = pz.querySelectorAll(".pz-hit");
   var items = document.querySelectorAll(".pz-menu li");
   var cap = document.getElementById("pzCaption");
-  var names = ["Dashboard", "Wallet Analytics", "Network Analytics", "Token Analytics", "DeFi Analytics", "Leaderboards", "Builder Analytics", "NFT Analytics"];
+  var names = ["Dashboard", "Wallet Analytics", "Network Analytics", "Token Analytics", "DeFi Analytics", "NFT Analytics", "Builder Analytics", "Leaderboards"];
   var cur = -1;
   function openSection(k) { document.dispatchEvent(new CustomEvent("pz:open", { detail: k })); }
   function set(i) {
@@ -1912,7 +1940,7 @@ try {
   var cap = document.getElementById("pzCaption");
   var toast = document.getElementById("pzToast");
   var items = document.querySelectorAll(".pz-menu li");
-  var NAMES = ["Dashboard", "Wallet Analytics", "Network Analytics", "Token Analytics", "DeFi Analytics", "Leaderboards", "Builder Analytics", "NFT Analytics"];
+  var NAMES = ["Dashboard", "Wallet Analytics", "Network Analytics", "Token Analytics", "DeFi Analytics", "NFT Analytics", "Builder Analytics", "Leaderboards"];
   var data = null, timer = 0, busy = false, shown = false, toastT = 0;
   var range = { tx: 30, daa: 30, tvl: 30, stable: 30 };
 
@@ -2158,10 +2186,10 @@ try {
   }
 
   var wcEl = document.getElementById("wc");
-  var HASHES = { 0: "dashboard", 1: "wallet", 2: "network", 3: "token", 4: "defi" };
+  var HASHES = { 0: "dashboard", 1: "wallet", 2: "network", 3: "token", 4: "defi", 5: "nft", 7: "leaderboards" };
   function mark(i) { Array.prototype.forEach.call(items, function (li, k) { li.classList.toggle("cur", k === i); }); }
-  var naEl = document.getElementById("na"), tkEl = document.getElementById("tk"), dfEl = document.getElementById("df");
-  function hideViews() { dash.hidden = true; if (wcEl) wcEl.hidden = true; if (naEl) naEl.hidden = true; if (tkEl) tkEl.hidden = true; if (dfEl) dfEl.hidden = true; shown = false; clearInterval(timer); }
+  var naEl = document.getElementById("na"), tkEl = document.getElementById("tk"), dfEl = document.getElementById("df"), lbEl = document.getElementById("lb"), nfEl = document.getElementById("nf");
+  function hideViews() { dash.hidden = true; if (wcEl) wcEl.hidden = true; if (naEl) naEl.hidden = true; if (tkEl) tkEl.hidden = true; if (dfEl) dfEl.hidden = true; if (lbEl) lbEl.hidden = true; if (nfEl) nfEl.hidden = true; shown = false; clearInterval(timer); }
   function enter(i) { pz.hidden = true; if (cap) cap.hidden = true; if (stage) stage.classList.add("in-view"); mark(i); window.scrollTo(0, 0); }
   function showDash() {
     hideViews(); enter(0);
@@ -2172,6 +2200,8 @@ try {
   function showWallet() { hideViews(); enter(1); wcEl.hidden = false; }
   function showTok() { hideViews(); enter(3); tkEl.hidden = false; document.dispatchEvent(new CustomEvent("tk:show")); }
   function showDefi() { hideViews(); enter(4); dfEl.hidden = false; document.dispatchEvent(new CustomEvent("df:show")); }
+  function showLb() { hideViews(); enter(7); lbEl.hidden = false; document.dispatchEvent(new CustomEvent("lb:show")); }
+  function showNft() { hideViews(); enter(5); nfEl.hidden = false; document.dispatchEvent(new CustomEvent("nf:show")); }
   function showNet() { hideViews(); enter(2); naEl.hidden = false; document.dispatchEvent(new CustomEvent("na:show")); }
   function showMap() {
     hideViews(); pz.hidden = false; if (cap) cap.hidden = false;
@@ -2188,10 +2218,12 @@ try {
     else if (location.hash === "#network" && naEl) showNet();
     else if (location.hash === "#token" && tkEl) showTok();
     else if (location.hash === "#defi" && dfEl) showDefi();
+    else if (location.hash === "#leaderboards" && lbEl) showLb();
+    else if (location.hash === "#nft" && nfEl) showNft();
     else showMap();
   }
   function openSection(i) {
-    if (HASHES[i] !== undefined && (i !== 1 || wcEl) && (i !== 2 || naEl) && (i !== 3 || tkEl) && (i !== 4 || dfEl)) { if (location.hash !== "#" + HASHES[i]) location.hash = HASHES[i]; else route(); }
+    if (HASHES[i] !== undefined && (i !== 1 || wcEl) && (i !== 2 || naEl) && (i !== 3 || tkEl) && (i !== 4 || dfEl) && (i !== 5 || nfEl) && (i !== 7 || lbEl)) { if (location.hash !== "#" + HASHES[i]) location.hash = HASHES[i]; else route(); }
     else say(NAMES[i] + " is coming soon");
   }
 
@@ -3582,6 +3614,382 @@ try {
   window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (!df.hidden && data) render(); }, 200); });
   $("dfBack").addEventListener("click", function () { location.hash = "map"; });
   tabs();
+})();
+</script>
+<script>
+(function () {
+  var API = "https://gm-gas.vahid-0b6.workers.dev/leaderboard";
+  var lb = document.getElementById("lb");
+  if (!lb) return;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function compact(n) { if (n === null || n === undefined || !isFinite(n)) return "-"; var a = Math.abs(n); if (a >= 1e9) return (n / 1e9).toFixed(2) + "B"; if (a >= 1e6) return (n / 1e6).toFixed(2) + "M"; if (a >= 1e4) return (n / 1e3).toFixed(1) + "K"; return Math.round(n).toLocaleString("en-US"); }
+  function usd(n) { return n === null || n === undefined || !isFinite(n) ? "-" : "$" + compact(n); }
+  function pct(n) { return n === null || n === undefined || !isFinite(n) ? "-" : (n >= 0 ? "+" : "") + n.toFixed(2) + "%"; }
+  function pc(n) { return n === null || n === undefined || !isFinite(n) ? "" : n >= 0 ? "up" : "down"; }
+  function short(a) { return a.slice(0, 6) + "..." + a.slice(-4); }
+  function ago(ms) { if (!ms) return "-"; var m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
+  function tile(l, v, s) { return '<div class="d-tile"><div class="l">' + esc(l) + '</div><div class="v">' + esc(v) + '</div><div class="s">' + esc(s || "") + "</div></div>"; }
+  function sec(t, s) { return '<div class="d-sec"><h2>' + esc(t) + '</h2><span class="d-src">' + esc(s || "") + "</span></div>"; }
+  function tbl(head, rows) { return '<div class="d-scroll"><table class="d-table"><tr>' + head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></div>"; }
+  function getJson(u, ms) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 30000);
+    return fetch(u, { signal: c.signal, cache: "no-store" }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j && j.error ? j.error : "http " + r.status); return j; }); }).finally(function () { clearTimeout(t); });
+  }
+
+  var CATS = [["activity", "Activity"], ["consistency", "Consistency"], ["early", "Early Adopters"], ["diverse", "Most Diverse"], ["rising", "Rising Wallets"], ["dex", "DEX Traders"], ["defi", "DeFi"], ["nft", "NFT"], ["gm", "GM Rank"], ["newcomers", "Newcomers"], ["comeback", "Comeback"], ["explorers", "Ecosystem Explorers"], ["multiprotocol", "Multi-Protocol"], ["bridge", "Bridge Users"]];
+  var PERIODS = [["24h", "24H"], ["7d", "7D"], ["30d", "30D"], ["90d", "90D"], ["1y", "1Y"], ["all", "All"]];
+  var FILTERS = [["all", "All wallets"], ["defi", "DeFi"], ["nft", "NFT"], ["dex", "DEX"], ["bridge", "Bridge"], ["smart", "Smart wallets"]];
+  var TIMED = { activity: 1, rising: 1, newcomers: 1, comeback: 1 };
+  var TIER = { S: "#d4a20a", A: "#7c5cf0", B: "#1753f2", C: "#16a34a", D: "#8a94a6" };
+  var view = "wallets", cat = "activity", period = "30d", filter = "all", limit = 25, sus = false, q = "", data = null, pdata = null, cdata = null, wdata = null, csort = "users", seq = 0;
+  var WKEY = "gmgn_watch";
+
+  function watch() { try { var a = JSON.parse(localStorage.getItem(WKEY) || "[]"); return Array.isArray(a) ? a.filter(function (x) { return /^0x[0-9a-f]{40}$/.test(x); }).slice(0, 30) : []; } catch (e) { return []; } }
+  function saveWatch(a) { try { localStorage.setItem(WKEY, JSON.stringify(a.slice(0, 30))); } catch (e) {} }
+  function eff() { return TIMED[cat] ? period : "all"; }
+  function btn(attr, val, label, on, extra) { return '<button type="button" class="d-btn sm' + (on ? " on" : "") + '" ' + attr + '="' + val + '"' + (extra || "") + ">" + label + "</button>"; }
+  function walletLink(a) { return '<a href="#wallet" class="wc-addr lb-open" data-a="' + a + '" title="Open this wallet in Wallet Analytics">' + short(a) + '</a> <a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/address/' + a + '" title="Basescan">&#8599;</a>'; }
+  function star(a) { var on = watch().indexOf(a) >= 0; return '<button type="button" class="d-btn sm lb-star" data-a="' + a + '" title="Watchlist">' + (on ? "&#9733;" : "&#9734;") + "</button>"; }
+  function tier(t, partial) { return '<b style="color:' + (TIER[t] || "inherit") + '">' + t + "</b>" + (partial ? ' <span class="d-src">partial</span>' : ""); }
+  function change(r, hasPrev) { if (!r.prev) return '<span class="d-src">' + (hasPrev ? "new" : "-") + "</span>"; if (r.prev > r.rank) return '<span class="up">&#9650; ' + (r.prev - r.rank) + "</span>"; if (r.prev < r.rank) return '<span class="down">&#9660; ' + (r.rank - r.prev) + "</span>"; return "&ndash;"; }
+  function rowCells(r, hasPrev) {
+    return [String(r.rank), change(r, hasPrev), walletLink(r.addr) + " " + star(r.addr) + (r.sus ? ' <span class="down" title="' + esc(r.sus) + '">suspicious</span>' : "")].concat(r.cols.map(esc), ["<b>" + r.gm + "</b> " + tier(r.tier, r.partial), '<span class="d-src">' + esc(r.badges.join(", ") || "-") + "</span>"]);
+  }
+
+  function viewWallets() {
+    var d = data;
+    if (!d) return '<div class="d-empty">Loading the rankings...</div>';
+    var h = '<div class="d-tiles">' + [tile("Timeframe", eff() === "all" ? "All time" : eff().toUpperCase(), TIMED[cat] ? "" : "this ranking uses all history"), tile("Transactions", compact(d.windowTx), "of all tracked wallets"), tile("Tracked wallets", String(d.tracked), "checked on this site"), tile("In this ranking", String(d.eligible), d.suspicious && !sus ? d.suspicious + " suspicious hidden" : "")].join("") + "</div>";
+    h += sec("Ranking category", "") + '<div class="d-top" style="justify-content:flex-start;gap:6px;margin:0 0 6px">' + CATS.map(function (c) { return btn("data-cat", c[0], c[1], cat === c[0]); }).join("") + "</div>";
+    h += sec("Time period", TIMED[cat] ? "" : "does not apply to this ranking") + '<div class="d-top" style="justify-content:flex-start;gap:6px;margin:0 0 6px;' + (TIMED[cat] ? "" : "opacity:0.45") + '">' + PERIODS.map(function (p) { return btn("data-p", p[0], p[1], eff() === p[0]); }).join("") + "</div>";
+    h += sec("Filters", "") + '<div class="d-top" style="justify-content:flex-start;gap:6px;margin:0 0 6px">' + FILTERS.map(function (f) { return btn("data-f", f[0], f[1], filter === f[0]); }).join("") + '<span style="flex:1"></span>' + [25, 100, 500, 1000].map(function (n) { return btn("data-l", n, "Top " + n, limit === n); }).join("") + btn("data-sus", "1", sus ? "Suspicious: shown" : "Suspicious: hidden", sus) + btn("data-export", "1", "Export CSV", false) + "</div>";
+    h += '<div class="wc-form"><input id="lbQ" type="text" placeholder="Find a wallet in this ranking (0x...)" autocomplete="off" spellcheck="false" value="' + esc(q) + '"><button type="button" class="d-btn on" id="lbFind">Find</button></div>';
+    if (d.me) {
+      if (d.me.ranked) h += '<div class="d-card" style="margin-bottom:10px"><div class="d-card-h"><span class="t">Rank ' + d.me.row.rank + " of " + d.me.of + "</span></div>" + tbl(["Rank", "Change", "Wallet"].concat(d.heads, ["GM score", "Badges"]), [rowCells(d.me.row, d.hasPrev)]) + "</div>";
+      else h += '<div class="d-card" style="margin-bottom:10px"><div class="d-card-h"><span class="t">Not ranked here</span></div><div class="d-note" style="margin:0">' + esc(d.me.reason) + '.</div><div style="margin-top:8px"><a href="#wallet" class="d-btn sm on lb-open" data-a="' + esc(q.toLowerCase()) + '" style="text-decoration:none">Check this wallet in Wallet Analytics</a></div></div>';
+    }
+    if (!d.tracked) h += '<div class="d-card d-empty">No wallet has been checked on this site yet. Check a wallet in Wallet Analytics and it will appear here.</div>';
+    else if (!d.rows.length) h += '<div class="d-card d-empty">No wallet matches this ranking and these filters yet. Rankings such as DEX, DeFi, NFT and Bridge need the wallet analysis to have finished for that wallet.</div>';
+    else h += '<div class="d-card">' + tbl(["Rank", "Change", "Wallet"].concat(d.heads, ["GM score", "Badges"]), d.rows.map(function (r) { return rowCells(r, d.hasPrev); })) + "</div>";
+    h += '<div class="d-note">Only wallets that were checked on this site are ranked (' + d.tracked + " so far). Each wallet is refreshed when somebody checks it again, and the site re-reads the oldest ones automatically in the background, so numbers can be hours or days old (see the last check in the Watchlist tab). Last update " + ago(d.updated) + ". Data coverage: " + d.coverage.classified + " wallets have contract categories, " + d.coverage.swaps + " have DEX trades and " + d.coverage.nft + " have NFT data; the DEX, DeFi, NFT, Explorers, Multi-Protocol and Bridge rankings only include those wallets. A wallet needs at least 5 transactions. The ranking is by address, not by person, and one person can own many wallets. Change compares with the ranking saved about a day earlier" + (d.hasPrev ? "" : " (not available yet)") + ". Daily numbers use UTC days, so 24H means the current UTC day. Wash trading and duplicate activity are not detected; suspicious wallets are only labelled, never called bots with certainty.</div>";
+    h += '<details class="d-card" style="margin-top:10px"><summary style="cursor:pointer"><b>How the GM score, badges and suspicious labels work</b></summary><div class="d-note">GM score is the site\'s own measure from 0 to 1000, not an airdrop or eligibility prediction. Weights: Activity 25%, Consistency 20%, Contract Diversity 20%, Ecosystem Participation 20%, Wallet History 15%. Inside each part: activity grows with the logarithm of transactions (full marks at 2000); consistency mixes active months (12 is full), longest streak (30 days) and active days (180); diversity mixes unique contracts (50) and categories used (5); ecosystem mixes DeFi transactions (200), protocols (8), bridge use and NFT use; history mixes age (2 years) and being an early adopter. Tiers: S 900-1000, A 750-899, B 550-749, C 300-549, D 0-299. "Partial" means the contract categories of that wallet are not known yet, so the diversity and ecosystem parts are low. The weights are a first proposal and may change after real data is seen.<br><br>Badges: Early Adopter = first activity before 2024-02-09; DeFi Explorer = 20+ DeFi/DEX transactions on 3+ protocols; NFT Collector = 5+ NFTs held or minted; Consistent User = 6+ active months and a 7-day streak; Multi-Protocol User = 8+ protocols; Active Trader = 50+ DEX transactions; Smart Wallet User = smart account or EIP-7702 delegation seen.<br><br>Suspicious = 150+ transactions per active day, or 85%+ of 300+ transactions in one hour of the day, or 500+ transactions in 3 days or less. This is a warning label only: it can hit busy but real wallets.</div></details>';
+    return h;
+  }
+  function viewProtocols() {
+    var d = pdata;
+    if (!d) return '<div class="d-empty">Loading protocols...</div>';
+    if (d.pending) return '<div class="d-card d-empty">The protocol list is loading for the first time. This page retries by itself.</div>';
+    var t = function (rows, head, f) { return rows && rows.length ? '<div class="d-card">' + tbl(["#"].concat(head), rows.map(function (r, i) { return [String(i + 1)].concat(f(r)); })) + "</div>" : '<div class="d-card d-empty">Not available right now.</div>'; };
+    return sec("Top protocols by TVL", "source: DefiLlama, TVL on Base") + t(d.tvl, ["Protocol", "Category", "TVL"], function (r) { return [esc(r.name), esc(r.cat), usd(r.tvl)]; }) +
+      sec("Top protocols by fees", "24h, among the 30 largest by TVL") + t(d.fees, ["Protocol", "Fees 24h", "TVL"], function (r) { return [esc(r.name), usd(r.fees), usd(r.tvl)]; }) +
+      sec("Fastest weekly TVL growth", "7 days, DefiLlama number for all chains, TVL of $1M or more") + t(d.growth, ["Protocol", "TVL 7d (all chains)", "TVL on Base"], function (r) { return [esc(r.name), '<span class="' + pc(r.ch7) + '">' + pct(r.ch7) + "</span>", usd(r.tvl)]; }) +
+      sec("Top DEXs by volume", "24h, source: DefiLlama") + t(d.dex, ["DEX", "Volume 24h", "Volume 7d", "Share"], function (r) { return [esc(r.name), usd(r.v24), usd(r.v7), r.share === null ? "-" : r.share.toFixed(1) + "%"]; }) +
+      '<div class="d-note">These rankings cover the whole network (not only wallets checked here). Rankings by number of active users need an indexer and are not included.</div>';
+  }
+  function viewContracts() {
+    var d = cdata;
+    if (!d) return '<div class="d-empty">Loading contracts...</div>';
+    var h = '<div class="d-top" style="justify-content:flex-start;gap:6px;margin:0 0 6px">' + btn("data-cs", "users", "Most users", csort === "users") + btn("data-cs", "interactions", "Most interactions", csort === "interactions") + "</div>";
+    h += d.rows.length ? '<div class="d-card">' + tbl(["#", "Contract", "Users", "Interactions"], d.rows.map(function (r, i) { return [String(i + 1), '<a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/address/' + r.a + '">' + esc(r.name || short(r.a)) + "</a>", String(r.users), compact(r.n)]; })) + "</div>" : '<div class="d-card d-empty">No data yet.</div>';
+    return h + '<div class="d-note">Contracts most used by the ' + d.tracked + " wallets checked on this site (each wallet adds its 12 most used contracts). This is not a ranking of the whole network. Growth and daily transactions per contract need an indexer and are not included.</div>";
+  }
+  function viewWatch() {
+    var a = watch();
+    if (!a.length) return '<div class="d-card d-empty">Your watchlist is empty. Tap the star next to a wallet in the Wallets tab to follow it.</div>';
+    if (!wdata) return '<div class="d-empty">Loading your watchlist...</div>';
+    return '<div class="d-card">' + tbl(["Wallet", "GM rank", "GM score", "Activity rank", "Tx 7D", "Tx 30D", "Badges", "Last check", ""], wdata.rows.map(function (r) {
+      if (!r.found) return [walletLink(r.addr), "-", "-", "-", "-", "-", '<span class="d-src">not checked on this site yet</span>', "-", star(r.addr)];
+      var g = function (c, p) { return compact(c) + ' <span class="' + pc(c - p) + '">(' + (p ? pct((c / p - 1) * 100) : "new") + ")</span>"; };
+      return [walletLink(r.addr) + (r.sus ? ' <span class="down" title="' + esc(r.sus) + '">suspicious</span>' : ""), r.rankGm ? "#" + r.rankGm : "-", "<b>" + r.gm + "</b> " + tier(r.tier, r.partial), r.rankAct ? "#" + r.rankAct : "-", g(r.c7, r.p7), g(r.c30, r.p30), '<span class="d-src">' + esc(r.badges.join(", ") || "-") + "</span>", ago(r.at), star(r.addr)];
+    })) + '</div><div class="d-note">The watchlist is saved in this browser only. Tx 7D and Tx 30D compare with the period before, as of the last time each wallet was checked.</div>';
+  }
+  var TABS = [["wallets", "Wallets"], ["protocols", "Protocols"], ["contracts", "Contracts"], ["watch", "Watchlist"]];
+  function tabs() { $("lbTabs").innerHTML = TABS.map(function (t) { return '<button type="button" class="d-btn' + (t[0] === view ? " on" : "") + '" data-v="' + t[0] + '">' + t[1] + (t[0] === "watch" ? " (" + watch().length + ")" : "") + "</button>"; }).join(""); }
+  function render() {
+    tabs();
+    $("lbBody").innerHTML = view === "wallets" ? viewWallets() : view === "protocols" ? viewProtocols() : view === "contracts" ? viewContracts() : viewWatch();
+    $("lbUpdated").textContent = data && view === "wallets" ? "Updated " + ago(data.updated) : "";
+  }
+  function setErr(m) { var e = $("lbErr"); e.hidden = !m; e.textContent = m || ""; }
+  function load() {
+    var my = ++seq; setErr("");
+    if (view === "wallets") {
+      var u = API + "?cat=" + cat + "&period=" + eff() + "&filter=" + filter + "&limit=" + limit + (sus ? "&sus=1" : "") + (/^0x[0-9a-fA-F]{40}$/.test(q) ? "&addr=" + q.toLowerCase() : "");
+      getJson(u, 30000).then(function (j) { if (my !== seq) return; data = j; render(); }).catch(function (e) { if (my !== seq) return; setErr("Could not load the rankings: " + (e.message || e)); });
+    } else if (view === "protocols") {
+      getJson(API + "/protocols", 30000).then(function (j) { if (my !== seq) return; pdata = j; render(); if (j.pending) setTimeout(function () { if (!lb.hidden && view === "protocols") load(); }, 8000); }).catch(function (e) { if (my !== seq) return; setErr("Could not load protocols: " + (e.message || e)); });
+    } else if (view === "contracts") {
+      getJson(API + "/contracts?sort=" + csort, 30000).then(function (j) { if (my !== seq) return; cdata = j; render(); }).catch(function (e) { if (my !== seq) return; setErr("Could not load contracts: " + (e.message || e)); });
+    } else {
+      var a = watch(); wdata = null; render();
+      if (!a.length) return;
+      getJson(API + "?addrs=" + a.join(","), 30000).then(function (j) { if (my !== seq) return; wdata = j; render(); }).catch(function (e) { if (my !== seq) return; setErr("Could not load the watchlist: " + (e.message || e)); });
+    }
+  }
+  function exportCsv() {
+    if (!data || !data.rows.length) { setErr("Nothing to export yet."); return; }
+    var c = function (s) { return '"' + String(s).replace(/"/g, '""') + '"'; };
+    var lines = [["Rank", "Wallet"].concat(data.heads, ["GM score", "Tier", "Badges"]).map(c).join(",")].concat(data.rows.map(function (r) { return [r.rank, r.addr].concat(r.cols, [r.gm, r.tier, r.badges.join("; ")]).map(c).join(","); }));
+    var b = new Blob([lines.join("\n")], { type: "text/csv" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(b); a.download = "base-leaderboard-" + data.cat + ".csv"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+  }
+  function openWallet(addr) {
+    location.hash = "wallet";
+    setTimeout(function () { var i = $("wcInput"), g = $("wcGo"); if (i && g) { i.value = addr; g.click(); } }, 80);
+  }
+  lb.addEventListener("click", function (e) {
+    var el = e.target.closest("[data-cat],[data-p],[data-f],[data-l],[data-sus],[data-export],[data-v],[data-cs],.lb-star,.lb-open,#lbFind");
+    if (!el) return;
+    if (el.classList.contains("lb-open")) { e.preventDefault(); if (el.getAttribute("data-a")) openWallet(el.getAttribute("data-a")); return; }
+    if (el.classList.contains("lb-star")) { var a = el.getAttribute("data-a"), w = watch(), k = w.indexOf(a); if (k >= 0) w.splice(k, 1); else w.push(a); saveWatch(w); if (view === "watch") load(); else render(); return; }
+    if (el.id === "lbFind") { q = ($("lbQ").value || "").trim(); if (q && !/^0x[0-9a-fA-F]{40}$/.test(q)) { setErr("Enter a valid 0x wallet address."); return; } load(); return; }
+    if (el.getAttribute("data-v")) { view = el.getAttribute("data-v"); render(); load(); return; }
+    if (el.getAttribute("data-cat")) { cat = el.getAttribute("data-cat"); if (TIMED[cat] && period === "all") period = cat === "activity" ? "30d" : "90d"; }
+    else if (el.getAttribute("data-p")) { if (!TIMED[cat]) return; period = el.getAttribute("data-p"); }
+    else if (el.getAttribute("data-f")) filter = el.getAttribute("data-f");
+    else if (el.getAttribute("data-l")) limit = +el.getAttribute("data-l");
+    else if (el.getAttribute("data-sus")) sus = !sus;
+    else if (el.getAttribute("data-export")) { exportCsv(); return; }
+    else if (el.getAttribute("data-cs")) csort = el.getAttribute("data-cs");
+    render(); load();
+  });
+  lb.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target && e.target.id === "lbQ") $("lbFind").click(); });
+  $("lbBack").addEventListener("click", function () { location.hash = "map"; });
+  document.addEventListener("lb:show", function () { render(); load(); });
+  setInterval(function () { if (!lb.hidden && !document.hidden && view === "wallets") load(); }, 120000);
+  tabs();
+})();
+</script>
+<script>
+(function () {
+  var API = "https://gm-gas.vahid-0b6.workers.dev/nft";
+  var nf = document.getElementById("nf");
+  if (!nf) return;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function compact(n) { if (n === null || n === undefined || !isFinite(n)) return "-"; var a = Math.abs(n); if (a >= 1e9) return (n / 1e9).toFixed(2) + "B"; if (a >= 1e6) return (n / 1e6).toFixed(2) + "M"; if (a >= 1e4) return (n / 1e3).toFixed(1) + "K"; return Math.round(n).toLocaleString("en-US"); }
+  function usd(n) { return n === null || n === undefined || !isFinite(n) ? "-" : (n < 0 ? "-$" : "$") + compact(Math.abs(n)); }
+  function eth(n) { return n === null || n === undefined || !isFinite(n) ? "-" : (Math.abs(n) >= 100 ? n.toFixed(1) : Math.abs(n) >= 1 ? n.toFixed(2) : n.toFixed(4)) + " ETH"; }
+  function pct(n) { return n === null || n === undefined || !isFinite(n) ? "-" : (n >= 0 ? "+" : "") + n.toFixed(1) + "%"; }
+  function pc(n) { return n === null || n === undefined || !isFinite(n) ? "" : n >= 0 ? "up" : "down"; }
+  function short(a) { return a ? a.slice(0, 6) + "..." + a.slice(-4) : "-"; }
+  function ago(ms) { if (!ms) return "-"; var m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
+  function dstr(ms) { return new Date(ms).toISOString().slice(5, 10); }
+  function hstr(ms) { return new Date(ms).toISOString().slice(5, 13).replace("T", " ") + "h"; }
+  function tile(l, v, s, sc) { return '<div class="d-tile"><div class="l">' + esc(l) + '</div><div class="v">' + esc(v) + '</div><div class="s ' + (sc || "") + '">' + esc(s || "") + "</div></div>"; }
+  function tiles(a) { return '<div class="d-tiles">' + a.join("") + "</div>"; }
+  function sec(t, s) { return '<div class="d-sec"><h2>' + esc(t) + '</h2><span class="d-src">' + esc(s || "") + "</span></div>"; }
+  function note(t) { return '<div class="d-note">' + t + "</div>"; }
+  function card(t, inner, s) { return '<div class="d-card"><div class="d-card-h"><span class="t">' + esc(t) + "</span>" + (s ? '<span class="d-src">' + s + "</span>" : "") + "</div>" + inner + "</div>"; }
+  function nd(m) { return '<div class="d-card d-empty">' + esc(m) + "</div>"; }
+  function cols(a) { return '<div class="d-charts">' + a.join("") + "</div>"; }
+  function tbl(head, rows) { return '<div class="d-scroll"><table class="d-table"><tr>' + head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr" + (r.cls ? ' class="' + r.cls + '"' : "") + (r.attr || "") + ">" + r.c.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></div>"; }
+  function tr(c, cls, attr) { return { c: c, cls: cls, attr: attr }; }
+  function lnk(a, t) { return '<a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/address/' + a + '">' + esc(t || short(a)) + "</a>"; }
+  function txl(h, t) { return h ? '<a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/tx/' + h + '">' + esc(t) + "</a>" : esc(t); }
+  function getJson(u, ms) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 40000);
+    return fetch(u, { signal: c.signal, cache: "no-store" }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j && j.error ? j.error : "http " + r.status); return j; }); }).then(function (j) { clearTimeout(t); return j; }, function (e) { clearTimeout(t); throw e; });
+  }
+  function ls(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } }
+  function sv(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  var TABS = [["ov", "Overview"], ["co", "Collections"], ["tr", "Trading"], ["mi", "Mints"], ["wh", "Whales and wallets"], ["tw", "Trends and watchlist"]];
+  var tab = "ov", M = null, merr = "", sel = null, CO = {}, COERR = {}, SR = null, SRERR = "", WAL = null, WALERR = "", WALBUSY = false, qText = "", walText = "", WL = ls("nft_watch", []), SEEN = ls("nft_seen", {}), uid = 0, busy = false, retry = 0;
+
+  function av(img, name) { return img ? '<img class="nf-av" loading="lazy" referrerpolicy="no-referrer" src="' + esc(img) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '<span class="nf-av nf-l">' + esc(String(name || "?").charAt(0).toUpperCase()) + "</span>"; }
+  function colCell(a, name, img, ver) { return '<a href="#nft" class="nf-go" data-c="' + a + '">' + av(img, name) + esc(name) + "</a>" + (ver ? ' <span class="d-src" title="verified on OpenSea">&#10003;</span>' : ""); }
+  function spark(v) {
+    if (!v || v.length < 2) return "";
+    var mx = Math.max.apply(null, v.concat([1])), pts = v.map(function (y, i) { return (i * 80 / (v.length - 1)).toFixed(1) + "," + (22 - y / mx * 20).toFixed(1); }).join(" "), up = v[v.length - 1] >= v[0];
+    return '<svg width="80" height="24" viewBox="0 0 80 24"><polyline fill="none" stroke-width="1.6" stroke="' + (up ? "var(--d-up)" : "var(--d-down)") + '" points="' + pts + '"/></svg>';
+  }
+  function bars(title, pts, color, fmt, src) {
+    if (!pts || pts.length < 2) return card(title, '<div class="d-empty">Not enough data yet.</div>', src);
+    var W = 600, H = 170, pl = 46, pb = 22, pt = 8, n = pts.length, mx = 1, i, s = "";
+    for (i = 0; i < n; i++) mx = Math.max(mx, pts[i][1]);
+    var iw = (W - pl - 6) / n, bw = Math.max(1, iw * 0.8);
+    for (i = 0; i < n; i++) { var h = pts[i][1] / mx * (H - pt - pb); s += '<rect x="' + (pl + i * iw + (iw - bw) / 2).toFixed(1) + '" y="' + (H - pb - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.5, h).toFixed(1) + '" fill="' + color + '"><title>' + esc(pts[i][0] + ": " + fmt(pts[i][1])) + "</title></rect>"; }
+    return card(title, '<div class="d-chart"><svg viewBox="0 0 ' + W + " " + H + '"><text x="' + (pl - 4) + '" y="' + (pt + 8) + '" text-anchor="end">' + esc(fmt(mx)) + '</text><line x1="' + pl + '" x2="' + (W - 6) + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" stroke="var(--d-grid)"/>' + s + '<text x="' + pl + '" y="' + (H - 6) + '">' + esc(pts[0][0]) + '</text><text x="' + (W - 6) + '" y="' + (H - 6) + '" text-anchor="end">' + esc(pts[n - 1][0]) + "</text></svg></div>", src);
+  }
+  function twoBars(title, pts, n1, n2, src) {
+    if (!pts || pts.length < 2) return card(title, '<div class="d-empty">Not enough data yet.</div>', src);
+    var W = 600, H = 170, pl = 40, pb = 22, pt = 8, n = pts.length, mx = 1, i, s = "";
+    for (i = 0; i < n; i++) mx = Math.max(mx, pts[i][1], pts[i][2]);
+    var iw = (W - pl - 6) / n, bw = Math.max(1, iw * 0.4);
+    for (i = 0; i < n; i++) { var h1 = pts[i][1] / mx * (H - pt - pb), h2 = pts[i][2] / mx * (H - pt - pb), x = pl + i * iw + iw * 0.08; s += '<rect x="' + x.toFixed(1) + '" y="' + (H - pb - h1).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.5, h1).toFixed(1) + '" fill="var(--d-a)"/><rect x="' + (x + bw).toFixed(1) + '" y="' + (H - pb - h2).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.5, h2).toFixed(1) + '" fill="var(--d-b)"/>'; }
+    return card(title, '<div class="d-chart"><svg viewBox="0 0 ' + W + " " + H + '"><text x="' + (pl - 4) + '" y="' + (pt + 8) + '" text-anchor="end">' + compact(mx) + '</text><line x1="' + pl + '" x2="' + (W - 6) + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" stroke="var(--d-grid)"/>' + s + '<text x="' + pl + '" y="' + (H - 6) + '">' + esc(pts[0][0]) + '</text><text x="' + (W - 6) + '" y="' + (H - 6) + '" text-anchor="end">' + esc(pts[n - 1][0]) + "</text></svg></div>", '<span class="wc-dot" style="background:var(--d-a)"></span>' + n1 + ' <span class="wc-dot" style="background:var(--d-b)"></span>' + n2 + (src ? " &middot; " + src : ""));
+  }
+  function share(rows) {
+    var cs = ["#1753f2", "#0f9d8a", "#f5a524", "#7c5cf0", "#e5484d", "#d946a8", "#64748b", "#94a3b8"];
+    return '<div class="wc-bar">' + rows.map(function (r, i) { return '<span style="width:' + Math.max(0, r[1]).toFixed(2) + "%;background:" + cs[i % cs.length] + '" title="' + esc(r[0]) + '"></span>'; }).join("") + "</div>";
+  }
+  function missing() { return merr ? '<div class="d-card d-empty">NFT data is unavailable right now (' + esc(merr.slice(0, 120)) + "). It is retried automatically.</div>" : '<div class="d-card d-empty">Loading NFT data. The first load reads several thousand sales and can take 20 to 40 seconds.</div>'; }
+  function covNote() {
+    var c = M.coverage, h = c.hours;
+    return "Sales and mints come from the latest transfers that the data provider returns. The sales sample holds " + compact(c.n) + " sales from the last " + (h < 48 ? h.toFixed(1) + " hours" : (h / 24).toFixed(1) + " days") + (c.more ? " (more exist, only the newest are read)" : "") + " and the mint sample holds " + compact(c.mintN) + " mints from the last " + ((Date.now() - c.mintFrom) / 3600000).toFixed(1) + " hours" + (c.mintMore ? " (more exist)" : "") + ". Totals and rankings are for these samples, not for a fixed 24 hours.";
+  }
+  function dayHist(hist) {
+    var d = {}; (hist || []).forEach(function (r) { var k = Math.floor(r.h / 86400000) * 86400000, e = d[k] || (d[k] = { t: k, s: 0, v: 0, m: 0, c: 0 }); e.s += r.s; e.v += r.v; e.m += r.m; e.c++; });
+    return Object.keys(d).map(function (k) { return d[k]; }).sort(function (a, b) { return a.t - b.t; });
+  }
+  function histCards() {
+    var dh = dayHist(M.hist);
+    if (dh.length < 2) return card("Long-term history", '<div class="d-empty">The site records one snapshot per hour. ' + (M.hist ? M.hist.length : 0) + " so far. Daily charts appear after two days.</div>");
+    return cols([bars("Daily NFT sales volume (USD, recorded hourly)", dh.map(function (e) { return [dstr(e.t), e.v]; }), "var(--d-a)", usd), bars("Daily NFT sales count", dh.map(function (e) { return [dstr(e.t), e.s]; }), "var(--d-b)", compact)]) + note("Each day sums the hourly snapshots the site recorded (the last 30 minutes of blocks are sampled each hour, up to 3,000 sales), so days with huge volume can be undercounted. Recording started " + dstr(M.hist[0].h) + ".");
+  }
+
+  function ov() {
+    if (!M) return missing();
+    var s = M.stats, mi = M.mint, h = sec("NFT market on Base", "sources: Alchemy NFT API, on-chain transfers, Blockscout") + tiles([
+      tile("Sales", compact(s.n), "in the sales sample"), tile("Volume", usd(s.usd), "average sale " + usd(s.avg)), tile("Unique buyers", compact(s.buyers), s.ratio !== null ? "buyers per seller " + s.ratio.toFixed(2) : ""), tile("Unique sellers", compact(s.sellers)),
+      tile("Collections traded", compact(s.collections)), tile("NFTs minted", compact(mi.n), compact(mi.minters) + " wallets, " + compact(mi.collections) + " collections"), tile("Marketplace and royalty fees", usd(s.fees)), tile("Possible wash volume", usd(s.washUsd), s.usd ? (100 * s.washUsd / s.usd).toFixed(1) + "% of volume, heuristic" : "")]);
+    h += cols([bars("Sales volume per hour (USD, UTC)", M.hourly.map(function (e) { return [hstr(e.t), e.usd]; }), "var(--d-a)", usd), twoBars("Buyers and sellers per hour", M.hourly.map(function (e) { return [hstr(e.t), e.b, e.s]; }), "buyers", "sellers")]);
+    h += histCards();
+    h += sec("Top collections by volume", "tap a collection for details") + '<div class="d-card">' + (M.cols.length ? tbl(["Collection", "Floor", "Lowest sale", "Trend", "Sales", "Volume", "Change", "Buyers", "Wash"], M.cols.slice(0, 20).map(function (c) {
+      return tr([colCell(c.a, c.name, c.img, c.ver), c.floor !== null ? eth(c.floor) : "-", c.low !== null ? eth(c.low) : "-", spark(c.spark), compact(c.n), usd(c.usd), '<span class="' + pc(c.chg) + '">' + pct(c.chg) + "</span>", compact(c.buyers), c.washPct >= 20 ? '<span class="down">' + c.washPct.toFixed(0) + "%</span>" : c.washPct.toFixed(0) + "%"]);
+    })) : '<div class="d-empty">No priced sales were found.</div>') + "</div>";
+    h += cols([card("Recent sales", tbl(["Item", "Price", "When"], M.recent.map(function (r) { return tr([esc(r.name) + " #" + esc(String(r.id).slice(0, 10)), r.eth !== null ? eth(r.eth) : usd(r.usd), txl(r.tx, ago(r.ts))]); }))), card("Latest mints", tbl(["Collection", "Token", "Wallet", "When"], M.mint.recent.map(function (r) { return tr([esc(r.name), esc(String(r.id).slice(0, 10)), lnk(r.to), ago(r.ts)]); })))]);
+    return h + note(covNote() + " Floor is the price OpenSea shows through Alchemy when it has one. Lowest sale is the cheapest recent sale, not a listing, so it can be higher or lower than the real floor (open a collection for the OpenSea floor when the key is set). Wash is a heuristic.");
+  }
+
+  function tr_() {
+    if (!M) return missing();
+    var s = M.stats, h = sec("Trading analytics", "sales sample, all marketplaces the data provider covers") + tiles([tile("Sales", compact(s.n)), tile("Volume", usd(s.usd)), tile("Average sale", usd(s.avg)), tile("Buyers per seller", s.ratio !== null ? s.ratio.toFixed(2) : "-", compact(s.buyers) + " buyers, " + compact(s.sellers) + " sellers"), tile("Fees paid", usd(s.fees), "marketplace plus royalties"), tile("Possible wash sales", compact(s.washN), usd(s.washUsd))]);
+    h += cols([bars("Sales count per hour", M.hourly.map(function (e) { return [hstr(e.t), e.n]; }), "var(--d-b)", compact), bars("Sales volume per hour (USD)", M.hourly.map(function (e) { return [hstr(e.t), e.usd]; }), "var(--d-a)", usd)]);
+    h += sec("Biggest sales", "") + '<div class="d-card">' + tbl(["Collection", "Item", "Price", "Marketplace", "Buyer", "Seller", "When"], M.big.map(function (r) { return tr([colCell(r.a, r.name, null, false), esc(String(r.id).slice(0, 10)), eth(r.eth) + " (" + usd(r.usd) + ")", esc(r.mk), lnk(r.b), lnk(r.s), txl(r.tx, ago(r.ts))]); })) + "</div>";
+    h += sec("Marketplaces", "volume, trades and fees in the sample") + '<div class="d-card">' + share(M.mk.slice(0, 6).map(function (m) { return [m.name, m.share]; })) + tbl(["Marketplace", "Sales", "Volume", "Share", "Buyers", "Sellers", "Fees"], M.mk.map(function (m) { return tr([esc(m.name), compact(m.n), usd(m.usd), m.share.toFixed(1) + "%", compact(m.buyers), compact(m.sellers), usd(m.fees)]); })) + "</div>";
+    h += cols([card("Top buyers by spend", tbl(["Wallet", "Buys", "Spent"], M.buyers.map(function (r) { return tr([lnk(r.w), r.n, usd(r.usd)]); }))), card("Top sellers by proceeds", tbl(["Wallet", "Sales", "Received"], M.sellers.map(function (r) { return tr([lnk(r.w), r.n, usd(r.usd)]); })))]);
+    h += sec("Wash trading detection", "heuristic, collections with 5+ sales") + '<div class="d-card">' + (M.wash.length ? tbl(["Collection", "Sales", "Volume", "Flagged volume", "Share", "Self", "Round trip", "Repeat pair"], M.wash.map(function (w) { return tr([colCell(w.a, w.name, null, false), compact(w.n), usd(w.usd), usd(w.washUsd), '<span class="' + (w.share >= 20 ? "down" : "") + '">' + w.share.toFixed(1) + "%</span>", w.self, w.round, w.pair]); })) : '<div class="d-empty">Nothing flagged.</div>') + "</div>";
+    return h + note(covNote() + " A sale is flagged when the buyer and seller are the same wallet (Self), a token goes back to its previous owner within 7 days (Round trip), or the same two wallets trade 3 or more times in a collection (Repeat pair). This only reads on-chain data and cannot prove wash trading: real traders also flip back and forth, and wallets controlled by one person can look unrelated. Treat the share as a warning level. Volume counts sales paid in ETH, WETH or major stablecoins.");
+  }
+
+  function mi() {
+    if (!M) return missing();
+    var m = M.mint, h = sec("Mint tracker", "on-chain mints (transfers from the zero address)") + tiles([tile("NFTs minted", compact(m.n), "in the mint sample"), tile("Minting wallets", compact(m.minters)), tile("Collections minted", compact(m.collections)), tile("Average per wallet", m.minters ? (m.n / m.minters).toFixed(1) : "-"), tile("New collections", String(m.newCols.length), "deployed in the last 7 days")]);
+    h += cols([bars("Mints per hour (UTC)", m.hourly.map(function (e) { return [hstr(e.t), e.n]; }), "var(--d-c)", compact)]);
+    h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Collections with the most mints</span></div>' + tbl(["Collection", "Mints", "Wallets", "Per wallet", "Notes"], m.cols.map(function (c) { return tr([colCell(c.a, c.name, c.img, c.ver), compact(c.n), compact(c.minters), c.avg.toFixed(1), (c.isNew ? "new " : "") + (c.spam ? "flagged spam " : "") + (!c.ver ? "" : "")]); })) + "</div>";
+    h += cols([card("Most active minters", tbl(["Wallet", "Mints", "Collections"], m.top.map(function (r) { return tr([lnk(r.w), compact(r.n), r.cols]); }))), card("Newest collections", m.newCols.length ? tbl(["Collection", "Mints", "Wallets"], m.newCols.map(function (c) { return tr([colCell(c.a, c.name, c.img, c.ver), compact(c.n), compact(c.minters)]); })) : '<div class="d-empty">No collection deployed in the last 7 days showed up in the sample.</div>')]);
+    h += card("Latest mints", tbl(["Collection", "Token", "Wallet", "When"], m.recent.map(function (r) { return tr([esc(r.name), esc(String(r.id).slice(0, 12)), lnk(r.to), ago(r.ts)]); })));
+    return h + note(covNote() + " Whether a mint was free or paid is not read, so mint cost and free-mint share are not shown. Many mints on Base come from unverified or spam collections: the tick next to a name means OpenSea lists it as verified, and Alchemy's spam flag is shown in Notes. Early minters are not ranked because only the newest mints are read.");
+  }
+
+  function wh() {
+    var h = sec("NFT wallet intelligence", "profit and loss from marketplace sales") + '<div class="wc-form"><input id="nfWal" type="text" placeholder="Wallet address (0x...)" autocomplete="off" spellcheck="false" value="' + esc(walText) + '"><button type="button" class="d-btn on" data-act="wal"' + (WALBUSY ? " disabled" : "") + ">Analyze</button></div>";
+    if (WALBUSY) h += nd("Reading this wallet's NFT sales...");
+    else if (WALERR) h += '<div class="d-err">' + esc(WALERR) + "</div>";
+    else if (WAL) {
+      var w = WAL;
+      h += tiles([tile("Buys", compact(w.buys), "sales where this wallet bought"), tile("Sells", compact(w.sells)), tile("Spent", eth(w.spent), usd(w.spent * w.ethUsd)), tile("Received", eth(w.received), usd(w.received * w.ethUsd), ""), tile("Realized profit", eth(w.realized), w.matched + " matched trades, " + w.wins + " in profit", pc(w.realized)), tile("Average hold", w.avgHold === null ? "-" : w.avgHold.toFixed(1) + " days"), tile("Collections traded", String(w.collections)), tile("Sold without a recorded buy", String(w.unmatched), "minted or received")]);
+      h += cols([card("Best and worst trade", tbl(["", "Collection", "Bought", "Sold", "Profit"], [w.best, w.worst].filter(Boolean).map(function (t, i) { return tr([i ? "worst" : "best", esc(t.name) + " #" + esc(String(t.id).slice(0, 8)), eth(t.buy), eth(t.sell), '<span class="' + pc(t.pnl) + '">' + eth(t.pnl) + "</span>"]); }))), card("Most traded collections", tbl(["Collection", "Trades"], w.top.map(function (c) { return tr([colCell(c.a, c.name, null, false), c.n]); })))]);
+      h += card("Latest NFT trades", tbl(["Side", "Collection", "Token", "Price", "When"], w.recent.map(function (r) { return tr([r.side, esc(r.name), esc(String(r.id).slice(0, 10)), eth(r.eth), ago(r.ts)]); })));
+      h += note("Profit only counts items this wallet bought and sold on a covered marketplace, paid in ETH or WETH: sale proceeds after fees minus the price paid including fees and royalties. Mints cost, gas, transfers between your own wallets and unsold NFTs are not included, so this is an estimate. " + (w.nonEth ? w.nonEth + " sales paid in other tokens were skipped. " : "") + (w.more ? "This wallet has many sales, only the newest were read." : ""));
+    }
+    h += sec("Biggest buyers and sellers", "from the sales sample") + (M ? cols([card("Top buyers (whales) by spend", tbl(["Wallet", "Buys", "Spent"], M.buyers.map(function (r) { return tr([lnk(r.w), r.n, usd(r.usd)]); }))), card("Top sellers by proceeds", tbl(["Wallet", "Sales", "Received"], M.sellers.map(function (r) { return tr([lnk(r.w), r.n, usd(r.usd)]); })))]) + card("Most active NFT wallets", tbl(["Wallet", "Buys", "Sells", "Mints"], M.active.map(function (r) { return tr([lnk(r.w), r.buys, r.sells, compact(r.mints)]); }))) : missing());
+    return h + note("Whale and smart-money labels are not given: size and activity alone do not show skill, and this page has no wallet history to judge it. Wallets are addresses, not people.");
+  }
+
+  function tw() {
+    if (!M) return missing();
+    var cs = M.cols.filter(function (c) { return c.chg !== null && c.n >= 5; }), up = cs.slice().sort(function (a, b) { return b.chg - a.chg; }).slice(0, 8), dn = cs.slice().sort(function (a, b) { return a.chg - b.chg; }).slice(0, 8);
+    var row = function (c) { return tr([colCell(c.a, c.name, c.img, c.ver), '<span class="' + pc(c.chg) + '">' + pct(c.chg) + "</span>", usd(c.usd), compact(c.n), spark(c.spark)]); };
+    var h = sec("Trends", "second half of the sales sample against the first half") + cols([card("Rising volume", tbl(["Collection", "Change", "Volume", "Sales", "Trend"], up.map(row))), card("Falling volume", tbl(["Collection", "Change", "Volume", "Sales", "Trend"], dn.map(row)))]);
+    h += card("Newest collections minting now", M.mint.newCols.length ? tbl(["Collection", "Mints", "Wallets"], M.mint.newCols.map(function (c) { return tr([colCell(c.a, c.name, c.img, c.ver), compact(c.n), compact(c.minters)]); })) : '<div class="d-empty">None in the sample.</div>');
+    h += sec("Watchlist", "stored in this browser only");
+    if (!WL.length) h += nd("Your watchlist is empty. Open a collection and press the star.");
+    else {
+      var alerts = [], rows = WL.map(function (w) {
+        var c = M.cols.filter(function (x) { return x.a === w.a; })[0], seen = SEEN[w.a];
+        if (c) { if (seen && c.usd > 500 && c.usd >= 2 * seen.usd) alerts.push(w.name + ": volume is " + (c.usd / seen.usd).toFixed(1) + " times the last time you looked"); if (c.max >= 5000) alerts.push(w.name + ": a sale of " + usd(c.max) + " in the sample"); if (c.washPct >= 30) alerts.push(w.name + ": " + c.washPct.toFixed(0) + "% of the volume looks like wash trading"); }
+        return tr([colCell(w.a, w.name, null, false), c ? usd(c.usd) : "not in the top 30", c ? compact(c.n) : "-", c ? '<span class="' + pc(c.chg) + '">' + pct(c.chg) + "</span>" : "-", '<button type="button" class="d-btn sm" data-act="unwatch" data-c="' + w.a + '">remove</button>']);
+      });
+      h += (alerts.length ? '<div class="d-card"><div class="d-card-h"><span class="t">Alerts</span></div><ul style="margin:0;padding-left:18px">' + alerts.map(function (a) { return "<li>" + esc(a) + "</li>"; }).join("") + "</ul></div>" : "") + '<div class="d-card" style="margin-top:10px">' + tbl(["Collection", "Volume", "Sales", "Change", ""], rows) + "</div>";
+      M.cols.forEach(function (c) { if (WL.some(function (w) { return w.a === c.a; })) SEEN[c.a] = { usd: c.usd, at: Date.now() }; }); sv("nft_seen", SEEN);
+    }
+    return h + note("Alerts are checked in your browser whenever you open this tab; the site cannot message you. Volume is compared with what you saw last time. Collections outside the top 30 of the sample show a dash.");
+  }
+
+  function co() {
+    var h = sec("Collection explorer", "search a name, symbol or contract address") + '<div class="wc-form"><input id="nfQ" type="text" placeholder="Collection name or 0x address" autocomplete="off" spellcheck="false" value="' + esc(qText) + '"><button type="button" class="d-btn on" data-act="search">Search</button></div>';
+    if (SRERR) h += '<div class="d-err">' + esc(SRERR) + "</div>";
+    if (SR) h += '<div class="d-card">' + (SR.length ? tbl(["Collection", "Type", "Holders"], SR.map(function (c) { return tr([colCell(c.a, c.name, c.img, false), esc(c.type), c.holders === null ? "-" : compact(c.holders)]); })) : '<div class="d-empty">No NFT collection matched.</div>') + "</div>";
+    if (sel) h += cd(sel);
+    else if (M) h += sec("Top collections", "tap one to open it") + '<div class="d-card">' + tbl(["Collection", "Floor", "Volume", "Sales", "Buyers"], M.cols.slice(0, 15).map(function (c) { return tr([colCell(c.a, c.name, c.img, c.ver), c.floor !== null ? eth(c.floor) : "-", usd(c.usd), compact(c.n), compact(c.buyers)]); })) + "</div>";
+    else h += missing();
+    return h;
+  }
+  function cd(a) {
+    if (COERR[a]) return '<div class="d-err">' + esc(COERR[a]) + '</div><button type="button" class="d-btn sm" data-act="close">Close</button>';
+    var d = CO[a];
+    if (!d) return nd("Reading this collection (sales, holders, mints). This takes about 10 to 20 seconds...");
+    var f = d.floor ? eth(d.floor.v) : "-", watched = WL.some(function (w) { return w.a === a; });
+    var h = '<div class="d-card" style="margin-top:12px"><div class="d-card-h"><span class="t" style="display:flex;align-items:center;gap:8px">' + av(d.img, d.name) + esc(d.name) + (d.ver ? " &#10003;" : "") + '</span><span><button type="button" class="d-btn sm' + (watched ? " on" : "") + '" data-act="watch" data-c="' + a + '">' + (watched ? "&#9733; watching" : "&#9734; watch") + '</button> <button type="button" class="d-btn sm" data-act="close">Close</button></span></div><div class="d-src">' + lnk(a) + " &middot; " + esc(d.type || "NFT") + (d.ageDays !== null ? " &middot; deployed " + Math.round(d.ageDays) + " days ago" : "") + (d.spam ? " &middot; flagged as spam" : "") + "</div></div>";
+    h += tiles([tile("Floor price", f, d.floor ? d.floor.src : "no floor source, see lowest sale"), tile("Lowest sale, 7 days", d.low7 !== null ? eth(d.low7) : "-", "not a listing"), tile("Volume, 24h", usd(d.s24.usd), compact(d.s24.n) + " sales"), tile("Volume, 7 days", usd(d.s7.usd), compact(d.s7.n) + " sales"), tile("Volume, 30 days", usd(d.s30.usd), compact(d.s30.n) + " sales" + (d.more ? ", newest only" : "")),
+      tile("Average sale, 30d", usd(d.s30.avg)), tile("Holders", d.holders === null ? "-" : compact(d.holders), d.growth !== null ? pct(d.growth) + " since the first snapshot" : "growth needs 2+ days of snapshots", pc(d.growth)), tile("Supply", d.supply === null ? "-" : compact(d.supply)), tile("Top 10 holders own", d.top10 === null ? "-" : d.top10.toFixed(1) + "%"), tile("Buyers per seller", d.ratio !== null ? d.ratio.toFixed(2) : "-"), tile("Possible wash volume", d.wash.share.toFixed(1) + "%", d.wash.n + " flagged sales"), tile("Health score", d.health.score === null ? "-" : d.health.score + " / 100", "site's own model, see below")]);
+    h += cols([bars("Daily volume, 30 days (USD)", d.daily.map(function (e) { return [dstr(e.t), e.usd]; }), "var(--d-a)", usd), twoBars("Buyers and sellers per day", d.daily.map(function (e) { return [dstr(e.t), e.b, e.s]; }), "buyers", "sellers")]);
+    var sn = d.snap ? Object.keys(d.snap).sort() : [];
+    if (sn.length >= 2) h += cols([bars("Holders over time (daily snapshots)", sn.map(function (k) { return [k.slice(5), d.snap[k].h]; }), "var(--d-c)", compact)]);
+    var dist = d.dist, lab = ["1 NFT", "2 to 4", "5 to 9", "10 to 24", "25+"], tot = dist ? dist.buckets.reduce(function (x, y) { return x + y; }, 0) : 0;
+    h += cols([card("Holder distribution", dist && tot ? tbl(["Holds", "Wallets", "Share"], dist.buckets.map(function (n, i) { return tr([lab[i], compact(n), (100 * n / tot).toFixed(1) + "%"]); })) + '<div class="d-note">' + compact(dist.owners) + " wallets read" + (dist.more ? " (more exist, so this is a sample)" : "") + "</div>" : '<div class="d-empty">Not available.</div>'), card("Top holders", d.holdersTop.length ? tbl(["Wallet", "NFTs", "Share"], d.holdersTop.map(function (r) { return tr([lnk(r.w, r.name), r.n === null ? "-" : compact(r.n), r.pct === null ? "-" : r.pct.toFixed(2) + "%"]); })) : '<div class="d-empty">Not available.</div>')]);
+    h += cols([card("Recent sales", tbl(["Token", "Price", "Marketplace", "When"], d.recent.map(function (r) { return tr([esc(String(r.id).slice(0, 10)), r.eth !== null ? eth(r.eth) : usd(r.usd), esc(r.mk), txl(r.tx, ago(r.ts))]); }))), card("Top buyers and sellers (30d)", tbl(["Buyer", "Spent"], d.buyers.slice(0, 5).map(function (r) { return tr([lnk(r.w), usd(r.usd)]); })) + tbl(["Seller", "Received"], d.sellers.slice(0, 5).map(function (r) { return tr([lnk(r.w), usd(r.usd)]); })))]);
+    h += card("Health score", tbl(["Part", "Weight", "Score"], d.health.comps.map(function (c) { return tr([esc(c.k), c.w + "%", c.s === null ? "n/a (not enough data)" : Math.round(c.s) + " / 100"]); })) + '<div class="d-note">The score is the site\'s own first proposal: holder distribution 20%, volume 20%, holder growth 20%, trading activity 15%, liquidity 15%, age 10%. Parts without data are left out and the rest is rescaled. It describes visible activity, not whether the collection is a good investment, and the weights need testing on real data.</div>');
+    h += note("Mints in the last 30 days: " + compact(d.mint.n) + " by " + compact(d.mint.minters) + " wallets" + (d.mint.more ? " (newest only)" : "") + ". Marketplaces: " + (d.marketplaces.map(function (m) { return esc(m.name) + " " + usd(m.usd); }).join(", ") || "-") + ". " + (d.os ? "Floor, owners and totals from OpenSea: floor " + (d.os.floor !== null ? d.os.floor + " " + esc(d.os.sym) : "-") + ", " + (d.os.owners !== null ? compact(d.os.owners) + " owners" : "no owner count") + ". " : "OpenSea data is off for this collection (no key, or OpenSea does not list it). ") + (Object.keys(d.errors).length ? "Some sources did not answer: " + esc(Object.keys(d.errors).join(", ")) + "." : ""));
+    return h;
+  }
+
+  function view() { return tab === "ov" ? ov() : tab === "tr" ? tr_() : tab === "mi" ? mi() : tab === "wh" ? wh() : tab === "tw" ? tw() : co(); }
+  function render() {
+    var keep = document.activeElement && document.activeElement.id;
+    $("nfBody").innerHTML = view();
+    $("nfUpdated").textContent = M ? "Updated " + ago(M.at) + (M.stale ? " (older data, refresh failed)" : "") : "";
+    if (keep && $(keep)) { try { $(keep).focus(); } catch (e) {} }
+  }
+  function tabs() { $("nfTabs").innerHTML = TABS.map(function (t) { return '<button type="button" class="d-btn' + (t[0] === tab ? " on" : "") + '" data-t="' + t[0] + '">' + t[1] + "</button>"; }).join(""); }
+  function load() {
+    if (busy) return; busy = true;
+    getJson(API + "/market", 90000).then(function (j) { M = j; merr = ""; retry = 0; render(); }).catch(function (e) {
+      merr = e.message || String(e); $("nfErr").hidden = false; $("nfErr").textContent = "Could not load NFT data: " + merr.slice(0, 160) + ". Retrying automatically.";
+      if (retry < 4) { retry++; setTimeout(function () { if (!nf.hidden) load(); }, 12000); } render();
+    }).then(function () { busy = false; if (M) $("nfErr").hidden = true; });
+  }
+  function loadCo(a) {
+    if (CO[a] || COERR[a]) return;
+    getJson(API + "/collection?address=" + a, 90000).then(function (d) { CO[a] = d; }).catch(function (e) { COERR[a] = e.message || String(e); }).then(function () { if (sel === a) render(); });
+  }
+  function openCo(a) { sel = a; tab = "co"; tabs(); render(); loadCo(a); window.scrollTo(0, 0); }
+  function doSearch() {
+    var q = qText.trim(); SR = null; SRERR = "";
+    if (q.length < 2) { SRERR = "Type at least 2 characters."; render(); return; }
+    getJson(API + "/search?q=" + encodeURIComponent(q), 20000).then(function (j) { SR = j.items || []; }).catch(function (e) { SRERR = e.message || String(e); }).then(render);
+  }
+  function doWallet() {
+    var a = walText.trim().toLowerCase(); WAL = null; WALERR = "";
+    if (!/^0x[0-9a-f]{40}$/.test(a)) { WALERR = "Enter a valid 0x wallet address."; render(); return; }
+    WALBUSY = true; render();
+    getJson(API + "/wallet?address=" + a, 90000).then(function (j) { WAL = j; }).catch(function (e) { WALERR = e.message || String(e); }).then(function () { WALBUSY = false; render(); });
+  }
+  function watch(a) {
+    var i = -1; WL.forEach(function (w, k) { if (w.a === a) i = k; });
+    if (i >= 0) WL.splice(i, 1); else { var d = CO[a], c = M && M.cols.filter(function (x) { return x.a === a; })[0]; WL.push({ a: a, name: d ? d.name : c ? c.name : short(a) }); }
+    sv("nft_watch", WL);
+  }
+  nf.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-t]"); if (b && b.closest("#nfTabs")) { tab = b.getAttribute("data-t"); tabs(); render(); return; }
+    var g = e.target.closest(".nf-go"); if (g) { e.preventDefault(); openCo(g.getAttribute("data-c")); return; }
+    var x = e.target.closest("[data-act]"); if (!x) return;
+    var act = x.getAttribute("data-act"), c = x.getAttribute("data-c");
+    if (act === "search") doSearch(); else if (act === "wal") doWallet(); else if (act === "close") { sel = null; render(); }
+    else if (act === "watch") { watch(c); render(); } else if (act === "unwatch") { WL = WL.filter(function (w) { return w.a !== c; }); sv("nft_watch", WL); render(); }
+  });
+  nf.addEventListener("input", function (e) { if (e.target.id === "nfQ") qText = e.target.value; if (e.target.id === "nfWal") walText = e.target.value; });
+  nf.addEventListener("keydown", function (e) { if (e.key !== "Enter") return; if (e.target.id === "nfQ") doSearch(); if (e.target.id === "nfWal") doWallet(); });
+  document.addEventListener("nf:show", function () { tabs(); render(); load(); });
+  setInterval(function () { if (!nf.hidden && !document.hidden) load(); }, 120000);
+  $("nfBack").addEventListener("click", function () { location.hash = "map"; });
+  tabs();
+  window.__nft = { set: function (m) { M = m; }, view: view, setTab: function (t) { tab = t; }, co: function (a, d) { CO[a] = d; sel = a; }, wal: function (w) { WAL = w; } };
 })();
 </script>
 </body>
