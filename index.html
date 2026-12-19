@@ -3640,7 +3640,7 @@ try {
   function sv(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   var TABS = [["ov", "Overview"], ["co", "Collections"], ["tr", "Trading"], ["mi", "Mints"], ["wh", "Whales and wallets"], ["tw", "Trends and watchlist"]];
-  var tab = "ov", M = null, merr = "", sel = null, CO = {}, COERR = {}, SR = null, SRERR = "", WAL = null, WALERR = "", WALBUSY = false, qText = "", walText = "", WL = ls("nft_watch", []), SEEN = ls("nft_seen", {}), uid = 0, busy = false, retry = 0;
+  var SRBUSY = false, tab = "ov", M = null, merr = "", sel = null, CO = {}, COERR = {}, SR = null, SRERR = "", WAL = null, WALERR = "", WALBUSY = false, qText = "", walText = "", WL = ls("nft_watch", []), SEEN = ls("nft_seen", {}), uid = 0, busy = false, retry = 0;
 
   function av(img, name) { return img ? '<img class="nf-av" loading="lazy" referrerpolicy="no-referrer" src="' + esc(img) + '" alt="" onerror="this.style.visibility=\'hidden\'">' : '<span class="nf-av nf-l">' + esc(String(name || "?").charAt(0).toUpperCase()) + "</span>"; }
   function colCell(a, name, img, ver) { return '<a href="#nft" class="nf-go" data-c="' + a + '">' + av(img, name) + esc(name) + "</a>" + (ver ? '<span class="nf-ok" title="verified on OpenSea">&#10003;</span>' : ""); }
@@ -3672,7 +3672,7 @@ try {
   function missing() { return merr ? '<div class="d-card d-empty">NFT data is unavailable right now (' + esc(merr.slice(0, 120)) + "). It is retried automatically.</div>" : '<div class="d-card d-empty">Loading NFT data. The first load reads several thousand sales and can take 20 to 40 seconds.</div>'; }
   function covNote() {
     var c = M.coverage, h = c.hours;
-    return "Sales and mints come from the latest transfers that the data provider returns. The sales sample holds " + compact(c.n) + " sales from the last " + (h < 48 ? h.toFixed(1) + " hours" : (h / 24).toFixed(1) + " days") + (c.more ? " (more exist, only the newest are read)" : "") + " and the mint sample holds " + compact(c.mintN) + " mints from the last " + ((Date.now() - c.mintFrom) / 3600000).toFixed(1) + " hours" + (c.mintMore ? " (more exist)" : "") + ". Totals and rankings are for these samples, not for a fixed 24 hours." + diagNote();
+    return "Sales are decoded from on-chain Seaport order events (OpenSea and the other marketplaces that use Seaport; sales on other contracts are not seen) and mints from on-chain transfers. The sales sample holds " + compact(c.n) + " sales from the last " + (h < 48 ? h.toFixed(1) + " hours" : (h / 24).toFixed(1) + " days") + (c.more ? " (more exist, only the newest are read)" : "") + " and the mint sample holds " + compact(c.mintN) + " mints from the last " + ((Date.now() - c.mintFrom) / 3600000).toFixed(1) + " hours" + (c.mintMore ? " (more exist)" : "") + ". Totals and rankings are for these samples, not for a fixed 24 hours." + diagNote();
   }
   function diagNote() {
     var d = M.diag || {}, e = M.errors || {}, p = ["sales source: " + (d.salesSource || "?") + ", " + (d.salesRaw === undefined ? "?" : d.salesRaw) + " rows"];
@@ -3723,10 +3723,10 @@ try {
 
   function mi() {
     if (!M) return missing();
-    var m = M.mint, h = sec("Mint tracker", "on-chain mints (transfers from the zero address)") + tiles([tile("NFTs minted", compact(m.n), "in the mint sample"), tile("Minting wallets", compact(m.minters)), tile("Collections minted", compact(m.collections)), tile("Average per wallet", m.minters ? (m.n / m.minters).toFixed(1) : "-"), tile("New collections", String(m.newCols.length), "deployed in the last 7 days")]);
+    var m = M.mint, h = sec("Mint tracker", "on-chain mints (transfers from the zero address)") + tiles([tile("NFTs minted", compact(m.n), "in the mint sample"), tile("Minting wallets", compact(m.minters)), tile("Collections minted", compact(m.collections)), tile("Average per wallet", m.minters ? (m.n / m.minters).toFixed(1) : "-"), tile("New collections", String(m.newCols.length), "deployed in the last 30 days")]);
     h += cols([bars("Mints per hour (UTC)", m.hourly.map(function (e) { return [hstr(e.t), e.n]; }), "var(--d-c)", compact)]);
-    h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Collections with the most mints</span></div>' + tbl(["Collection", "Mints", "Wallets", "Per wallet", "Notes"], m.cols.map(function (c) { return tr([colCell(c.a, c.name, c.img, c.ver), compact(c.n), compact(c.minters), c.avg.toFixed(1), (c.isNew ? "new " : "") + (c.spam ? "flagged spam " : "") + (!c.ver ? "" : "")]); })) + "</div>";
-    h += cols([card("Most active minters", tbl(["Wallet", "Mints", "Collections"], m.top.map(function (r) { return tr([lnk(r.w), compact(r.n), r.cols]); }))), card("Newest collections", m.newCols.length ? tbl(["Collection", "Mints", "Wallets"], m.newCols.map(function (c) { return tr([colCell(c.a, c.name, c.img, c.ver), compact(c.n), compact(c.minters)]); })) : '<div class="d-empty">No collection deployed in the last 7 days showed up in the sample.</div>')]);
+    h += '<div class="d-card" style="margin-top:10px"><div class="d-card-h"><span class="t">Collections with the most mints</span></div>' + tbl(["Collection", "Mints", "Wallets", "Per wallet", "Age", "Notes"], m.cols.map(function (c) { return tr([colCell(c.a, c.name, c.img, c.ver), compact(c.n), compact(c.minters), c.avg.toFixed(1), c.age === null || c.age === undefined ? "-" : Math.round(c.age) + " d", (c.isNew ? "new " : "") + (c.spam ? "flagged spam " : "") + (c.ver ? "" : "unverified")]); })) + "</div>";
+    h += cols([card("Most active minters", tbl(["Wallet", "Mints", "Collections"], m.top.map(function (r) { return tr([lnk(r.w), compact(r.n), r.cols]); }))), card("Newest collections", m.newCols.length ? tbl(["Collection", "Mints", "Wallets"], m.newCols.map(function (c) { return tr([colCell(c.a, c.name, c.img, c.ver), compact(c.n), compact(c.minters)]); })) : '<div class="d-empty">No collection deployed in the last 30 days showed up among the minted collections, or their deployment date is not known.</div>')]);
     h += card("Latest mints", tbl(["Collection", "Token", "Wallet", "When"], m.recent.map(function (r) { return tr([esc(r.name), esc(String(r.id).slice(0, 12)), lnk(r.to), ago(r.ts)]); })));
     return h + note(covNote() + " Whether a mint was free or paid is not read, so mint cost and free-mint share are not shown. Many mints on Base come from unverified or spam collections: the tick next to a name means OpenSea lists it as verified, and Alchemy's spam flag is shown in Notes. Early minters are not ranked because only the newest mints are read.");
   }
@@ -3769,7 +3769,14 @@ try {
   function co() {
     var h = sec("Collection explorer", "search a name, symbol or contract address") + '<div class="wc-form"><input id="nfQ" type="text" placeholder="Collection name or 0x address" autocomplete="off" spellcheck="false" value="' + esc(qText) + '"><button type="button" class="d-btn on" data-act="search">Search</button></div>';
     if (SRERR) h += '<div class="d-err">' + esc(SRERR) + "</div>";
-    if (SR) h += '<div class="d-card">' + (SR.length ? tbl(["Collection", "Type", "Holders"], SR.map(function (c) { return tr([colCell(c.a, c.name, c.img, c.ver), esc(c.type), c.holders === null ? "-" : compact(c.holders)]); })) : '<div class="d-empty">No NFT collection matched.</div>') + "</div>";
+    if (SRBUSY) h += nd("Searching...");
+    if (SR && !SRBUSY) {
+      var vn = {}; SR.forEach(function (c) { if (c.ver) vn[String(c.name).toLowerCase()] = 1; });
+      h += '<div class="d-card">' + (SR.length ? tbl(["Collection", "Status", "Type", "Holders", "Supply"], SR.map(function (c) {
+        var st = c.ver ? '<span class="nf-ok" style="margin:0 4px 0 0">&#10003;</span>verified' : c.spam ? '<span class="down">flagged spam</span>' : vn[String(c.name).toLowerCase()] ? '<span class="down">possible copy of a verified collection</span>' : '<span class="d-src">unverified</span>';
+        return tr([colCell(c.a, c.name, c.img, false), st, esc(c.type), c.holders === null ? "-" : compact(c.holders), c.supply === null ? "-" : compact(c.supply)]);
+      })) : '<div class="d-empty">No NFT collection matched.</div>') + "</div>" + note("The blue tick means OpenSea lists the collection as verified. Collections with the same name that are not verified can be copies, so check the contract address before you trust one. Holders and supply come from Blockscout and can be empty for very new collections.");
+    }
     if (sel) h += cd(sel);
     else if (M) h += sec("Top collections", "tap one to open it") + '<div class="d-card">' + tbl(["Collection", "Floor", "Volume", "Sales", "Buyers"], M.cols.slice(0, 15).map(function (c) { return tr([colCell(c.a, c.name, c.img, c.ver), c.floor !== null ? eth(c.floor) : "-", usd(c.usd), compact(c.n), compact(c.buyers)]); })) + "</div>";
     else h += missing();
@@ -3815,9 +3822,10 @@ try {
   }
   function openCo(a) { sel = a; tab = "co"; tabs(); render(); loadCo(a); window.scrollTo(0, 0); }
   function doSearch() {
-    var q = qText.trim(); SR = null; SRERR = "";
+    var q = qText.trim(); SR = null; SRERR = ""; SRBUSY = false;
     if (q.length < 2) { SRERR = "Type at least 2 characters."; render(); return; }
-    getJson(API + "/search?q=" + encodeURIComponent(q), 20000).then(function (j) { SR = j.items || []; }).catch(function (e) { SRERR = e.message || String(e); }).then(render);
+    SRBUSY = true; render();
+    getJson(API + "/search?q=" + encodeURIComponent(q), 30000).then(function (j) { SR = j.items || []; }).catch(function (e) { SRERR = e.message || String(e); }).then(function () { SRBUSY = false; render(); });
   }
   function doWallet() {
     var a = walText.trim().toLowerCase(); WAL = null; WALERR = "";
