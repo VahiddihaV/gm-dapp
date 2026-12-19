@@ -3703,6 +3703,11 @@ try {
       tile("Collections traded", compact(s.collections)), tile("NFTs minted", compact(mi.n), compact(mi.minters) + " wallets, " + compact(mi.collections) + " collections"), tile("Marketplace and royalty fees", usd(s.fees)), tile("Possible wash volume", usd(s.washUsd), s.usd ? (100 * s.washUsd / s.usd).toFixed(1) + "% of volume, heuristic" : "")]);
     h += cols([bars("Sales volume per hour (USD, UTC)", M.hourly.map(function (e) { return [hstr(e.t), e.usd]; }), "var(--d-a)", usd), twoBars("Buyers and sellers per hour", M.hourly.map(function (e) { return [hstr(e.t), e.b, e.s]; }), "buyers", "sellers")]);
     h += histCards();
+    if (M.top && M.top.length) h += sec("Top collections on Base", "OpenSea stats, ranked by 7-day volume") + '<div class="d-card">' + tbl(["Collection", "Floor", "Volume 24h", "24h change", "Volume 7d", "Sales 24h", "Owners", "Supply"], M.top.map(function (c) {
+      var d1 = c.v1 || {}, d7 = c.v7 || {};
+      return tr([c.a ? colCell(c.a, c.name, c.img, c.ver) : esc(c.name), c.floor !== null ? c.floor + " " + esc(c.sym) : "-", eth(d1.volume === undefined ? null : d1.volume), '<span class="' + pc(d1.change) + '">' + pct(d1.change === undefined ? null : d1.change) + "</span>", eth(d7.volume === undefined ? null : d7.volume), d1.sales === null || d1.sales === undefined ? "-" : compact(d1.sales), c.owners === null ? "-" : compact(c.owners), c.supply === null ? "-" : compact(c.supply)]);
+    })) + "</div>" + note("These numbers are what OpenSea reports for all marketplaces it covers, so they match opensea.io.");
+    else if (M.topErr) h += '<div class="d-err">OpenSea top collections are unavailable: ' + esc(String(M.topErr).slice(0, 120)) + "</div>";
     h += sec("Top collections by volume", "tap a collection for details") + '<div class="d-card">' + (M.cols.length ? tbl(["Collection", "Floor", "Lowest sale", "Trend", "Sales", "Volume", "Change", "Buyers", "Wash"], M.cols.slice(0, 20).map(function (c) {
       return tr([colCell(c.a, c.name, c.img, c.ver), c.floor !== null ? eth(c.floor) : "-", c.low !== null ? eth(c.low) : "-", spark(c.spark), compact(c.n), usd(c.usd), '<span class="' + pc(c.chg) + '">' + pct(c.chg) + "</span>", compact(c.buyers), c.washPct >= 20 ? '<span class="down">' + c.washPct.toFixed(0) + "%</span>" : c.washPct.toFixed(0) + "%"]);
     })) : '<div class="d-empty">No priced sales were found.</div>') + "</div>";
@@ -3742,7 +3747,7 @@ try {
       h += card("Latest NFT trades", tbl(["Side", "Collection", "Token", "Price", "When"], w.recent.map(function (r) { return tr([r.side, esc(r.name), esc(String(r.id).slice(0, 10)), eth(r.eth), ago(r.ts)]); })));
       h += note("Profit only counts items this wallet bought and sold on a covered marketplace, paid in ETH or WETH: sale proceeds after fees minus the price paid including fees and royalties. Mints cost, gas, transfers between your own wallets and unsold NFTs are not included, so this is an estimate. " + (w.nonEth ? w.nonEth + " sales paid in other tokens were skipped. " : "") + (w.more ? "This wallet has many sales, only the newest were read." : ""));
     }
-    h += sec("Biggest buyers and sellers", "from the sales sample") + (M ? cols([card("Top buyers (whales) by spend", tbl(["Wallet", "Buys", "Spent"], M.buyers.map(function (r) { return tr([lnk(r.w), r.n, usd(r.usd)]); }))), card("Top sellers by proceeds", tbl(["Wallet", "Sales", "Received"], M.sellers.map(function (r) { return tr([lnk(r.w), r.n, usd(r.usd)]); })))]) + card("Most active NFT wallets", tbl(["Wallet", "Buys", "Sells", "Mints"], M.active.map(function (r) { return tr([lnk(r.w), r.buys, r.sells, compact(r.mints)]); }))) : missing());
+    h += sec("Biggest buyers and sellers", "from the sales sample") + (M ? cols([card("Top buyers (whales) by spend", tbl(["Wallet", "Buys", "Spent"], M.buyers.map(function (r) { return tr([lnk(r.w), r.n, usd(r.usd)]); }))), card("Top sellers by proceeds", tbl(["Wallet", "Sales", "Received"], M.sellers.map(function (r) { return tr([lnk(r.w), r.n, usd(r.usd)]); })))]) + card("Most active NFT traders (by buys and sells)", tbl(["Wallet", "Buys", "Sells", "Mints"], M.active.map(function (r) { return tr([lnk(r.w), r.buys, r.sells, compact(r.mints)]); }))) : missing());
     return h + note("Whale and smart-money labels are not given: size and activity alone do not show skill, and this page has no wallet history to judge it. Wallets are addresses, not people.");
   }
 
@@ -3782,14 +3787,20 @@ try {
     else h += missing();
     return h;
   }
+  function osTiles(d) {
+    var o = d.os; if (!o) return "";
+    var iv = o.intervals || {}, g = function (k, f) { return iv[k] && iv[k][f] !== null && iv[k][f] !== undefined ? iv[k][f] : null; };
+    return sec("OpenSea stats", "all marketplaces, as OpenSea reports them") + tiles([tile("Floor price", o.floor !== null ? o.floor + " " + o.sym : "-"), tile("Volume, 24h", eth(g("one_day", "volume")), pct(g("one_day", "change")), pc(g("one_day", "change"))), tile("Volume, 7 days", eth(g("seven_day", "volume")), pct(g("seven_day", "change")), pc(g("seven_day", "change"))), tile("Volume, 30 days", eth(g("thirty_day", "volume")), pct(g("thirty_day", "change")), pc(g("thirty_day", "change"))),
+      tile("Sales, 24h", g("one_day", "sales") === null ? "-" : compact(g("one_day", "sales"))), tile("Average price, 24h", eth(g("one_day", "avg"))), tile("Owners", o.owners === null ? "-" : compact(o.owners)), tile("Supply", o.supply === null ? "-" : compact(o.supply)), tile("Market cap", eth(o.mcap))]);
+  }
   function cd(a) {
     if (COERR[a]) return '<div class="d-err">' + esc(COERR[a]) + '</div><button type="button" class="d-btn sm" data-act="close">Close</button>';
     var d = CO[a];
     if (!d) return nd("Reading this collection (sales, holders, mints). This takes about 10 to 20 seconds...");
     var f = d.floor ? eth(d.floor.v) : "-", watched = WL.some(function (w) { return w.a === a; });
     var h = '<div class="d-card" style="margin-top:12px"><div class="d-card-h"><span class="t" style="display:flex;align-items:center;gap:8px">' + av(d.img, d.name) + esc(d.name) + (d.ver ? '<span class="nf-ok" title="verified on OpenSea">&#10003;</span>' : "") + '</span><span><button type="button" class="d-btn sm' + (watched ? " on" : "") + '" data-act="watch" data-c="' + a + '">' + (watched ? "&#9733; watching" : "&#9734; watch") + '</button> <button type="button" class="d-btn sm" data-act="close">Close</button></span></div><div class="d-src">' + lnk(a) + " &middot; " + esc(d.type || "NFT") + (d.ageDays !== null ? " &middot; deployed " + Math.round(d.ageDays) + " days ago" : "") + (d.spam ? " &middot; flagged as spam" : "") + "</div></div>";
-    h += tiles([tile("Floor price", f, d.floor ? d.floor.src : "no floor source, see lowest sale"), tile("Lowest sale, 7 days", d.low7 !== null ? eth(d.low7) : "-", "not a listing"), tile("Volume, 24h", usd(d.s24.usd), compact(d.s24.n) + " sales"), tile("Volume, 7 days", usd(d.s7.usd), compact(d.s7.n) + " sales"), tile("Volume, 30 days", usd(d.s30.usd), compact(d.s30.n) + " sales" + (d.more ? ", newest only" : "")),
-      tile("Average sale, 30d", usd(d.s30.avg)), tile("Holders", d.holders === null ? "-" : compact(d.holders), d.growth !== null ? pct(d.growth) + " since the first snapshot" : "growth needs 2+ days of snapshots", pc(d.growth)), tile("Supply", d.supply === null ? "-" : compact(d.supply)), tile("Top 10 holders own", d.top10 === null ? "-" : d.top10.toFixed(1) + "%"), tile("Buyers per seller", d.ratio !== null ? d.ratio.toFixed(2) : "-"), tile("Possible wash volume", d.wash.share.toFixed(1) + "%", d.wash.n + " flagged sales"), tile("Health score", d.health.score === null ? "-" : d.health.score + " / 100", "site's own model, see below")]);
+    h += osTiles(d) + sec("On-chain sample", "Seaport sales found for this collection") + tiles([tile("Floor price", f, d.floor ? d.floor.src : "no floor source, see lowest sale"), tile("Lowest sale, 7 days", d.low7 !== null ? eth(d.low7) : "-", "not a listing"), tile("Volume, 24h", usd(d.s24.usd), compact(d.s24.n) + " sales"), tile("Volume, 7 days", usd(d.s7.usd), compact(d.s7.n) + " sales"), tile("Volume, 30 days", usd(d.s30.usd), compact(d.s30.n) + " sales" + (d.more ? ", newest only" : "")),
+      tile("Average sale, 30d", usd(d.s30.avg)), tile("Holders", d.holders === null ? "-" : compact(d.holders), d.growth !== null ? pct(d.growth) + " since the first snapshot" : "source: " + (d.holdersSrc || "-"), pc(d.growth)), tile("Supply", d.supply === null ? "-" : compact(d.supply)), tile("Top 10 holders own", d.top10 === null ? "-" : d.top10.toFixed(1) + "%"), tile("Buyers per seller", d.ratio !== null ? d.ratio.toFixed(2) : "-"), tile("Possible wash volume", d.wash.share.toFixed(1) + "%", d.wash.n + " flagged sales"), tile("Health score", d.health.score === null ? "-" : d.health.score + " / 100", "site's own model, see below")]);
     h += cols([bars("Daily volume, 30 days (USD)", d.daily.map(function (e) { return [dstr(e.t), e.usd]; }), "var(--d-a)", usd), twoBars("Buyers and sellers per day", d.daily.map(function (e) { return [dstr(e.t), e.b, e.s]; }), "buyers", "sellers")]);
     var sn = d.snap ? Object.keys(d.snap).sort() : [];
     if (sn.length >= 2) h += cols([bars("Holders over time (daily snapshots)", sn.map(function (k) { return [k.slice(5), d.snap[k].h]; }), "var(--d-c)", compact)]);
@@ -3821,11 +3832,20 @@ try {
     getJson(API + "/collection?address=" + a, 90000).then(function (d) { CO[a] = d; }).catch(function (e) { COERR[a] = e.message || String(e); }).then(function () { if (sel === a) render(); });
   }
   function openCo(a) { sel = a; tab = "co"; tabs(); render(); loadCo(a); window.scrollTo(0, 0); }
+  function mergeLocal(q, items) {
+    var nz = function (s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }, k = nz(q), seen = {}, out = [];
+    if (k.length >= 2 && M) {
+      var pool = (M.top || []).filter(function (c) { return c.a; }).map(function (c) { return { a: c.a, name: c.name, img: c.img, ver: c.ver, spam: false, type: "NFT", holders: c.owners, supply: c.supply }; }).concat(M.cols.map(function (c) { return { a: c.a, name: c.name, img: c.img, ver: c.ver, spam: false, type: "NFT", holders: null, supply: null }; }));
+      pool.forEach(function (c) { if (nz(c.name).indexOf(k) >= 0 && !seen[c.a]) { seen[c.a] = 1; out.push(c); } });
+    }
+    items.forEach(function (c) { if (!seen[c.a]) { seen[c.a] = 1; out.push(c); } else { out.forEach(function (o) { if (o.a === c.a) { o.img = o.img || c.img; o.ver = o.ver || c.ver; o.spam = c.spam; o.type = c.type === "NFT" ? o.type : c.type; if (o.supply === null || o.supply === undefined) o.supply = c.supply; } }); } });
+    return out.sort(function (a, b) { return (b.ver ? 1 : 0) - (a.ver ? 1 : 0); });
+  }
   function doSearch() {
     var q = qText.trim(); SR = null; SRERR = ""; SRBUSY = false;
     if (q.length < 2) { SRERR = "Type at least 2 characters."; render(); return; }
     SRBUSY = true; render();
-    getJson(API + "/search?q=" + encodeURIComponent(q), 30000).then(function (j) { SR = j.items || []; }).catch(function (e) { SRERR = e.message || String(e); }).then(function () { SRBUSY = false; render(); });
+    getJson(API + "/search?q=" + encodeURIComponent(q), 30000).then(function (j) { SR = mergeLocal(q, j.items || []); }).catch(function (e) { SRERR = e.message || String(e); }).then(function () { SRBUSY = false; render(); });
   }
   function doWallet() {
     var a = walText.trim().toLowerCase(); WAL = null; WALERR = "";
