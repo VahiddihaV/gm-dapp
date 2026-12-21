@@ -587,6 +587,22 @@ try {
       <div id="nfBody"><div class="d-empty">Loading...</div></div>
       <div class="d-err" id="nfErr" hidden></div>
     </section>
+    <style>
+      .bd-b { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+      .bd-ok { background: rgba(15,157,138,0.16); color: #0f9d8a; }
+      .bd-watch { background: rgba(245,165,36,0.2); color: #b86e00; }
+      .bd-info { background: rgba(100,116,139,0.18); color: var(--d-mut); }
+      html[data-theme="dark"] .bd-watch { color: #ffc861; }
+    </style>
+    <section class="dash" id="bd" hidden>
+      <div class="d-top">
+        <button type="button" class="d-btn" id="bdBack">&larr; Back to map</button>
+        <h1>Builder Analytics &middot; Base</h1>
+        <span class="d-src" id="bdUpdated"></span>
+      </div>
+      <div class="d-top" id="bdTabs" style="justify-content:flex-start;gap:6px"></div>
+      <div id="bdBody"><div class="d-empty">Loading...</div></div>
+    </section>
   </main>
 
 <div class="wrap">
@@ -2181,10 +2197,10 @@ try {
   }
 
   var wcEl = document.getElementById("wc");
-  var HASHES = { 0: "dashboard", 1: "wallet", 2: "network", 3: "token", 4: "defi", 5: "nft" };
+  var HASHES = { 0: "dashboard", 1: "wallet", 2: "network", 3: "token", 4: "defi", 5: "nft", 6: "builder" };
   function mark(i) { Array.prototype.forEach.call(items, function (li, k) { li.classList.toggle("cur", k === i); }); }
-  var naEl = document.getElementById("na"), tkEl = document.getElementById("tk"), dfEl = document.getElementById("df"), nfEl = document.getElementById("nf");
-  function hideViews() { dash.hidden = true; if (wcEl) wcEl.hidden = true; if (naEl) naEl.hidden = true; if (tkEl) tkEl.hidden = true; if (dfEl) dfEl.hidden = true; if (nfEl) nfEl.hidden = true; shown = false; clearInterval(timer); }
+  var naEl = document.getElementById("na"), tkEl = document.getElementById("tk"), dfEl = document.getElementById("df"), nfEl = document.getElementById("nf"), bdEl = document.getElementById("bd");
+  function hideViews() { dash.hidden = true; if (wcEl) wcEl.hidden = true; if (naEl) naEl.hidden = true; if (tkEl) tkEl.hidden = true; if (dfEl) dfEl.hidden = true; if (nfEl) nfEl.hidden = true; if (bdEl) bdEl.hidden = true; shown = false; clearInterval(timer); }
   function enter(i) { pz.hidden = true; if (cap) cap.hidden = true; if (stage) stage.classList.add("in-view"); mark(i); window.scrollTo(0, 0); }
   function showDash() {
     hideViews(); enter(0);
@@ -2195,6 +2211,7 @@ try {
   function showWallet() { hideViews(); enter(1); wcEl.hidden = false; }
   function showTok() { hideViews(); enter(3); tkEl.hidden = false; document.dispatchEvent(new CustomEvent("tk:show")); }
   function showDefi() { hideViews(); enter(4); dfEl.hidden = false; document.dispatchEvent(new CustomEvent("df:show")); }
+  function showBd() { hideViews(); enter(6); bdEl.hidden = false; document.dispatchEvent(new CustomEvent("bd:show")); }
   function showNft() { hideViews(); enter(5); nfEl.hidden = false; document.dispatchEvent(new CustomEvent("nf:show")); }
   function showNet() { hideViews(); enter(2); naEl.hidden = false; document.dispatchEvent(new CustomEvent("na:show")); }
   function showMap() {
@@ -2213,10 +2230,11 @@ try {
     else if (location.hash === "#token" && tkEl) showTok();
     else if (location.hash === "#defi" && dfEl) showDefi();
     else if (location.hash === "#nft" && nfEl) showNft();
+    else if (location.hash === "#builder" && bdEl) showBd();
     else showMap();
   }
   function openSection(i) {
-    if (HASHES[i] !== undefined && (i !== 1 || wcEl) && (i !== 2 || naEl) && (i !== 3 || tkEl) && (i !== 4 || dfEl) && (i !== 5 || nfEl)) { if (location.hash !== "#" + HASHES[i]) location.hash = HASHES[i]; else route(); }
+    if (HASHES[i] !== undefined && (i !== 1 || wcEl) && (i !== 2 || naEl) && (i !== 3 || tkEl) && (i !== 4 || dfEl) && (i !== 5 || nfEl) && (i !== 6 || bdEl)) { if (location.hash !== "#" + HASHES[i]) location.hash = HASHES[i]; else route(); }
     else say(NAMES[i] + " is coming soon");
   }
 
@@ -3913,7 +3931,7 @@ try {
 <button type="button" class="gm-scroll" id="gmDown" aria-label="Scroll to the bottom of the page" title="Go to the end" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
 <script>
 (function () {
-  var up = document.getElementById("gmUp"), dn = document.getElementById("gmDown"), ids = ["dash", "wc", "na", "tk", "df", "nf"];
+  var up = document.getElementById("gmUp"), dn = document.getElementById("gmDown"), ids = ["dash", "wc", "na", "tk", "df", "nf", "bd"];
   function inSection() { for (var k = 0; k < ids.length; k++) { var e = document.getElementById(ids[k]); if (e && !e.hidden) return true; } return false; }
   function pos() { var d = document.documentElement, h = Math.max(d.scrollHeight, document.body ? document.body.scrollHeight : 0); return { top: window.pageYOffset || d.scrollTop || 0, max: Math.max(0, h - window.innerHeight) }; }
   function upd() { var s = pos(), o = inSection(); dn.hidden = !(o && s.max > 200 && s.top < s.max - 120); up.hidden = !(o && s.top > 300); }
@@ -3925,6 +3943,272 @@ try {
   window.addEventListener("hashchange", function () { setTimeout(upd, 60); });
   setInterval(upd, 600);
   upd();
+})();
+</script>
+<script>
+(function () {
+  var API = "https://gm-gas.vahid-0b6.workers.dev/builder";
+  var bd = document.getElementById("bd");
+  if (!bd) return;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function compact(n) { if (n === null || n === undefined || !isFinite(n)) return "-"; var a = Math.abs(n); if (a >= 1e9) return (n / 1e9).toFixed(2) + "B"; if (a >= 1e6) return (n / 1e6).toFixed(2) + "M"; if (a >= 1e4) return (n / 1e3).toFixed(1) + "K"; return Math.round(n).toLocaleString("en-US"); }
+  function usd(n) { return n === null || n === undefined || !isFinite(n) ? "-" : (n < 0 ? "-$" : "$") + compact(Math.abs(n)); }
+  function eth(n) { return n === null || n === undefined || !isFinite(n) ? "-" : (Math.abs(n) >= 100 ? n.toFixed(1) : Math.abs(n) >= 1 ? n.toFixed(2) : n.toFixed(4)) + " ETH"; }
+  function pct(n) { return n === null || n === undefined || !isFinite(n) ? "-" : (n >= 0 ? "+" : "") + n.toFixed(1) + "%"; }
+  function pc(n) { return n === null || n === undefined || !isFinite(n) ? "" : n >= 0 ? "up" : "down"; }
+  function rate(n) { return n === null || n === undefined || !isFinite(n) ? "-" : (n * 100).toFixed(1) + "%"; }
+  function short(a) { return a ? a.slice(0, 6) + "..." + a.slice(-4) : "-"; }
+  function ago(ms) { if (!ms) return "-"; var m = Math.max(0, Math.round((Date.now() - ms) / 60000)); return m < 60 ? m + " min ago" : m < 2880 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; }
+  function dstr(ms) { return ms ? new Date(ms).toISOString().slice(0, 10) : "-"; }
+  function hstr(ms) { return new Date(ms).toISOString().slice(5, 13).replace("T", " ") + "h"; }
+  function mstr(ms) { return ms ? new Date(ms).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "-"; }
+  function tile(l, v, s, sc) { return '<div class="d-tile"><div class="l">' + esc(l) + '</div><div class="v">' + esc(v) + '</div><div class="s ' + (sc || "") + '">' + esc(s || "") + "</div></div>"; }
+  function tiles(a) { return '<div class="d-tiles">' + a.join("") + "</div>"; }
+  function sec(t, s) { return '<div class="d-sec"><h2>' + esc(t) + '</h2><span class="d-src">' + esc(s || "") + "</span></div>"; }
+  function note(t) { return '<div class="d-note">' + t + "</div>"; }
+  function card(t, inner, s) { return '<div class="d-card"><div class="d-card-h"><span class="t">' + esc(t) + "</span>" + (s ? '<span class="d-src">' + s + "</span>" : "") + "</div>" + inner + "</div>"; }
+  function nd(m) { return '<div class="d-card d-empty">' + esc(m) + "</div>"; }
+  function cols(a) { return '<div class="d-charts">' + a.join("") + "</div>"; }
+  function tr(c, cls) { return { c: c, cls: cls }; }
+  function tbl(head, rows) { return '<div class="d-scroll"><table class="d-table"><tr>' + head.map(function (x) { return "<th>" + x + "</th>"; }).join("") + "</tr>" + rows.map(function (r) { return "<tr" + (r.cls ? ' class="' + r.cls + '"' : "") + ">" + r.c.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></div>"; }
+  function lnk(a, t) { return '<a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/address/' + a + '">' + esc(t || short(a)) + "</a>"; }
+  function cgo(a, t) { return '<a href="#builder" class="nf-go" data-ct="' + a + '">' + esc(t || short(a)) + "</a>"; }
+  function dgo(a, t) { return '<a href="#builder" class="nf-go" data-dv="' + a + '">' + esc(t || short(a)) + "</a>"; }
+  function txl(h, t) { return h ? '<a class="wc-addr" target="_blank" rel="noopener" href="https://basescan.org/tx/' + h + '">' + esc(t) + "</a>" : esc(t); }
+  function getJson(u, ms) {
+    var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 60000);
+    return fetch(u, { signal: c.signal, cache: "no-store" }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j && j.error ? j.error : "http " + r.status); return j; }); }).then(function (j) { clearTimeout(t); return j; }, function (e) { clearTimeout(t); throw e; });
+  }
+  function ls(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } }
+  function sv(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  var TABS = [["ov", "Overview"], ["dv", "Developers"], ["ct", "Contracts"], ["dp", "Deployments"], ["da", "dApps"], ["aa", "Smart wallets"], ["sc", "Security"], ["ec", "Ecosystem"]];
+  var tab = "ov", gran = "D", OV = null, OVERR = "", DP = null, DPERR = "", DA = null, DAERR = "", AA = null, AAERR = "", GH = null, GHERR = "";
+  var DEV = {}, DEVERR = {}, devSel = null, devSel2 = null, CT = {}, CTERR = {}, ctSel = null, SR = null, SRERR = "", SRBUSY = false, qText = "", dText = "", dText2 = "", sText = "", SORT = {}, WL = ls("bd_watch", []);
+  var T = {};
+
+  function srtH(id, label, key) {
+    var s = SORT[id] || {}, on = function (d) { return s.k === key && s.d === d ? ' class="on"' : ""; };
+    return esc(label) + ' <span class="nf-srt"><a href="#builder"' + on("asc") + ' data-sort="' + id + "|" + key + '|asc">&#9650;</a><a href="#builder"' + on("desc") + ' data-sort="' + id + "|" + key + '|desc">&#9660;</a></span>';
+  }
+  function srtRows(id, rows) {
+    var s = SORT[id]; if (!s) return rows; var f = s.d === "asc" ? 1 : -1;
+    return rows.slice().sort(function (a, b) { var x = a[s.k], y = b[s.k], nx = x === null || x === undefined, ny = y === null || y === undefined; if (nx && ny) return 0; if (nx) return 1; if (ny) return -1; if (typeof x === "string") return f * x.toLowerCase().localeCompare(String(y).toLowerCase()); return f * (x - y); });
+  }
+  function bars(title, pts, color, fmt, src) {
+    if (!pts || pts.length < 2) return card(title, '<div class="d-empty">Not enough data yet.</div>', src);
+    var W = 600, H = 170, pl = 46, pb = 22, pt = 8, n = pts.length, mx = 1, i, s = "";
+    for (i = 0; i < n; i++) mx = Math.max(mx, pts[i][1]);
+    var iw = (W - pl - 6) / n, bw = Math.max(1, iw * 0.8);
+    for (i = 0; i < n; i++) { var h = pts[i][1] / mx * (H - pt - pb); s += '<rect x="' + (pl + i * iw + (iw - bw) / 2).toFixed(1) + '" y="' + (H - pb - h).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.5, h).toFixed(1) + '" fill="' + color + '"><title>' + esc(pts[i][0] + ": " + fmt(pts[i][1])) + "</title></rect>"; }
+    return card(title, '<div class="d-chart"><svg viewBox="0 0 ' + W + " " + H + '"><text x="' + (pl - 4) + '" y="' + (pt + 8) + '" text-anchor="end">' + esc(fmt(mx)) + '</text><line x1="' + pl + '" x2="' + (W - 6) + '" y1="' + (H - pb) + '" y2="' + (H - pb) + '" stroke="var(--d-grid)"/>' + s + '<text x="' + pl + '" y="' + (H - 6) + '">' + esc(pts[0][0]) + '</text><text x="' + (W - 6) + '" y="' + (H - 6) + '" text-anchor="end">' + esc(pts[n - 1][0]) + "</text></svg></div>", src);
+  }
+  function agg(series, mode) {
+    if (!series || !series.length) return [];
+    if (mode === "D") return series.slice(-60).map(function (r) { return [dstr(r[0]).slice(5), r[1]]; });
+    var m = {}, order = [];
+    series.forEach(function (r) { var d = new Date(r[0]), k; if (mode === "W") { var dow = (d.getUTCDay() + 6) % 7; k = dstr(r[0] - dow * 86400000); } else k = dstr(r[0]).slice(0, 7); if (!(k in m)) { m[k] = 0; order.push(k); } m[k] += r[1]; });
+    return order.slice(mode === "W" ? -17 : -5).map(function (k) { return [mode === "W" ? k.slice(5) : k, m[k]]; });
+  }
+  function badge(level) { return '<span class="bd-b bd-' + level + '">' + (level === "watch" ? "watch" : level === "ok" ? "ok" : "info") + "</span>"; }
+  function errCard(msg, act) { return '<div class="d-card d-empty">' + esc(msg) + (act ? ' <button type="button" class="d-btn sm" data-act="' + act + '">Retry</button>' : "") + "</div>"; }
+  function loading(m) { return nd(m || "Loading..."); }
+
+  /* ---------- views ---------- */
+  function ov() {
+    if (OVERR && !OV) return errCard("Builder data is unavailable: " + OVERR.slice(0, 140), "retry");
+    if (!OV) return loading("Loading builder data...");
+    var c = OV.counters, s = OV.sample, h = sec("Builder overview", "sources: Blockscout, on-chain data");
+    h += tiles([tile("Total contracts", c ? compact(c.total) : "-", "all deployed smart contracts"), tile("Verified contracts", c ? compact(c.verified) : "-", c && c.total ? rate(c.verified / c.total) + " of all contracts" : ""), tile("New contracts, 24h", c ? compact(c.new24) : "-"), tile("New verified, 24h", c ? compact(c.newVer24) : "-"),
+      tile("Deployers in the latest deployments", s ? compact(s.deployers) : "-", s ? compact(s.n) + " deployments, last " + s.hours.toFixed(1) + " h" : ""), tile("Deployment success rate", s ? rate(s.success) : "-", "in that sample")]);
+    var gb = '<div class="d-top" style="justify-content:flex-start;gap:6px;margin:10px 0 6px">' + [["D", "Day"], ["W", "Week"], ["M", "Month"]].map(function (x) { return '<button type="button" class="d-btn sm' + (gran === x[0] ? " on" : "") + '" data-g="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>";
+    h += gb + cols([bars("New contracts per " + (gran === "D" ? "day" : gran === "W" ? "week" : "month"), agg(OV.newContracts, gran), "var(--d-a)", compact, OV.newContracts ? "" : "unavailable"), bars("New verified contracts per " + (gran === "D" ? "day" : gran === "W" ? "week" : "month"), agg(OV.newVerified, gran), "var(--d-b)", compact, OV.newVerified ? "" : "unavailable")]);
+    if (!OV.newContracts && OV.errors.newContracts) h += '<div class="d-note">Daily history is not available from the explorer right now (' + esc(String(OV.errors.newContracts).slice(0, 100)) + "). The site records the counters every hour, so a history builds up from now on.</div>";
+    var hs = OV.hist || [];
+    if (hs.length >= 24) h += cols([bars("Total contracts over time (hourly records)", hs.filter(function (_, i) { return i % 6 === 0; }).map(function (r) { return [dstr(r.h).slice(5), r.t]; }), "var(--d-c)", compact)]);
+    else h += card("Long-term history", '<div class="d-empty">The site records the contract counters once an hour (' + hs.length + " so far). A chart appears after a day.</div>");
+    h += sec("Recently verified contracts", "tap one to open it") + '<div class="d-card">' + (OV.recentVerified.length ? tbl(["Contract", "Language", "Compiler", "Verified", "Transactions"], OV.recentVerified.map(function (r) { return tr([cgo(r.a, r.name || short(r.a)), esc(r.lang || "-"), esc(String(r.compiler || "-").slice(0, 24)), r.ts ? ago(r.ts) : "-", r.tx === null ? "-" : compact(r.tx)]); })) : '<div class="d-empty">Not available right now.</div>') + "</div>";
+    return h + note("Contract totals and daily history come from Blockscout and should match its statistics. The builder numbers (deployers, success rate) are for the latest deployments only, not for all time, because the explorer has no total of unique deployers. Daily numbers are by UTC date." + (Object.keys(OV.errors).length ? " Some sources did not answer: " + esc(Object.keys(OV.errors).join(", ")) + "." : ""));
+  }
+
+  function profile(d, tag) {
+    var h = tiles([tile("Deployments found", compact(d.n), d.more ? "newest " + d.scanned + " scanned, there may be more" : "all found"), tile("First deployment seen", d.first ? dstr(d.first) : "-", d.first && d.more ? "inside the scanned range" : ""), tile("Last deployment", d.last ? ago(d.last) : "-"), tile("Active days (deploying)", String(d.activeDays)),
+      tile("Success rate", rate(d.success)), tile("Gas paid on deployments", d.gas ? d.gas.toFixed(4) + " ETH" : "-", "sum over the deployments found"), tile("Wallet transactions", d.txCount === null ? "-" : compact(d.txCount), "all transactions of this wallet"), tile("Wallet gas used", d.gasUsed === null ? "-" : compact(d.gasUsed), "all transactions"),
+      tile("Verified (of checked)", d.checked ? d.verified + " / " + d.checked : "-", "newest " + d.checked + " contracts"), tile("Used (100+ tx, of checked)", d.checked ? d.used + " / " + d.checked : "-"), tile("Reputation score", d.rep.score === null ? "-" : d.rep.score + " / 100", "site proposal, see below")]);
+    h += cols([bars("Deployments per month", d.timeline.map(function (r) { return [r[0], r[1]]; }), "var(--d-a)", compact), card("Reputation score breakdown", tbl(["Part", "Weight", "Score"], d.rep.comps.map(function (c) { return tr([esc(c.k), c.w + "%", c.s === null ? "n/a" : Math.round(c.s) + " / 100"]); })) + '<div class="d-note">Proposal of this site, not an official rating. Parts without data are left out and the rest is rescaled. Many unused or unverified contracts lower the score, so deploying a lot does not win by itself.</div>')]);
+    h += card("Latest contracts deployed", tbl(["Contract", "Deployed", "Status", "Verified", "Transactions"], d.contracts.map(function (c) { return tr([cgo(c.c, c.name || short(c.c)), ago(c.ts), c.ok ? "success" : '<span class="down">failed</span>', c.verified === null ? "-" : c.verified ? '<span class="nf-ok">&#10003;</span>' : "no", c.tx === null ? "-" : compact(c.tx)]); })));
+    return h;
+  }
+  function dv() {
+    var h = sec("Developer explorer", "wallets that deployed contracts on Base") + '<div class="wc-form"><input id="bdDv" type="text" placeholder="Wallet address (0x...)" autocomplete="off" spellcheck="false" value="' + esc(dText) + '"><button type="button" class="d-btn on" data-act="dev">Analyze</button></div>';
+    h += '<div class="wc-form"><input id="bdDv2" type="text" placeholder="Second wallet to compare (optional)" autocomplete="off" spellcheck="false" value="' + esc(dText2) + '"><button type="button" class="d-btn" data-act="dev2">Compare</button></div>';
+    var one = function (a) { if (DEVERR[a]) return '<div class="d-err">' + esc(DEVERR[a]) + "</div>"; if (!DEV[a]) return loading("Reading this wallet's deployments (about 10 to 20 seconds)..."); return DEV[a]; };
+    if (devSel) {
+      var d = DEV[devSel];
+      if (DEVERR[devSel]) h += '<div class="d-err">' + esc(DEVERR[devSel]) + "</div>";
+      else if (!d) h += loading("Reading this wallet's deployments (about 10 to 20 seconds)...");
+      else h += '<div class="d-card"><div class="d-card-h"><span class="t">Wallet developer ' + lnk(devSel) + "</span></div></div>" + profile(d) + (d.errors && Object.keys(d.errors).length ? note("Some sources did not answer: " + esc(Object.keys(d.errors).join(", ")) + ".") : "");
+    }
+    if (devSel && devSel2) {
+      var a = DEV[devSel], b = DEV[devSel2];
+      if (DEVERR[devSel2]) h += '<div class="d-err">' + esc(DEVERR[devSel2]) + "</div>";
+      else if (!b) h += loading("Reading the second wallet...");
+      else if (a) {
+        var rows = [["Deployments found", a.n, b.n, compact], ["Active days (deploying)", a.activeDays, b.activeDays, compact], ["Success rate", a.success, b.success, rate], ["Verified (of checked)", a.checked ? a.verified / a.checked : null, b.checked ? b.verified / b.checked : null, rate], ["Used, 100+ tx (of checked)", a.checked ? a.used / a.checked : null, b.checked ? b.used / b.checked : null, rate], ["Gas paid on deployments (ETH)", a.gas, b.gas, function (v) { return v.toFixed(4); }], ["Reputation score", a.rep.score, b.rep.score, compact]];
+        h += sec("Comparison", "") + '<div class="d-card">' + tbl(["Metric", "Wallet A", "Wallet B"], rows.map(function (r) { var x = r[1], y = r[2], wa = x !== null && y !== null && x > y, wb = x !== null && y !== null && y > x; return tr([r[0], '<span class="' + (wa ? "up" : "") + '">' + (x === null ? "n/a" : r[3](x)) + "</span>", '<span class="' + (wb ? "up" : "") + '">' + (y === null ? "n/a" : r[3](y)) + "</span>"]); })) + "</div>";
+      }
+    }
+    h += sec("Top deployers", "latest deployments (about 24 hours), ranked by a combined score");
+    if (!DP) h += DPERR ? errCard("Deployments are unavailable: " + DPERR.slice(0, 120), "retry") : loading("Loading deployments...");
+    else {
+      var top = DP.top.map(function (r) { return { w: r.w, n: r.n, rate: r.rate, score: r.score, fee: r.fee }; });
+      h += '<div class="d-card">' + tbl([srtH("top", "Wallet", "w"), srtH("top", "Deployments", "n"), srtH("top", "Success", "rate"), srtH("top", "Gas paid", "fee"), srtH("top", "Combined score", "score")], srtRows("top", top).map(function (r) { return tr([dgo(r.w), compact(r.n), rate(r.rate), r.fee ? r.fee.toFixed(4) + " ETH" : "-", r.score]); })) + "</div>" + note("The score gives half to the number of deployments (log scale, so 50 deployments is already full marks) and half to the success rate. Bulk deployers of identical contracts are common on Base, so a high deployment count alone does not mean a good builder.");
+    }
+    return h + note("<b>Developer, deployer and creator are different things.</b> A developer is a person or team, a deployer is the wallet that sent the deployment transaction, and the creator is the address recorded as having created the contract (for factory deployments it is the factory). This page only knows wallets, so it says Wallet developer, never a real identity. Deployments are read from the newest ones Blockscout returns (up to 400 per wallet).");
+  }
+
+  function ctDetail(a) {
+    if (CTERR[a]) return '<div class="d-err">' + esc(CTERR[a]) + '</div><button type="button" class="d-btn sm" data-act="ctclose">Close</button>';
+    var d = CT[a]; if (!d) return loading("Reading this contract (details, source, usage, risk indicators), about 10 to 20 seconds...");
+    if (d.notContract) return '<div class="d-card d-empty">This address is not a smart contract (it looks like a normal wallet).</div>';
+    var watched = WL.some(function (w) { return w.a === a; }), flags = d.risks.filter(function (r) { return r.level === "watch"; }).length, s = d.sample;
+    var h = '<div class="d-card"><div class="d-card-h"><span class="t">' + esc(d.name || short(a)) + (d.verified ? '<span class="nf-ok" title="source code verified">&#10003;</span>' : "") + '</span><span><button type="button" class="d-btn sm' + (watched ? " on" : "") + '" data-act="watch" data-ct="' + a + '">' + (watched ? "&#9733; watching" : "&#9734; watch") + '</button> <button type="button" class="d-btn sm" data-act="ctclose">Close</button></span></div><div class="d-src">' + lnk(a) + " &middot; " + esc(d.type || "Contract") + (d.standards.length ? " &middot; " + esc(d.standards.join(", ")) : "") + "</div></div>";
+    h += tiles([tile("Deployed", d.deployedAt ? dstr(d.deployedAt) : "-", d.ageDays !== null ? Math.round(d.ageDays) + " days old" : "creation transaction not found"), tile("Creator", d.creator ? short(d.creator) : "-", "address recorded as creator"), tile("Verification", d.verified ? "Verified" : "Not verified", d.compiler ? d.compiler : ""), tile("Contract size", d.codeBytes ? compact(d.codeBytes) + " bytes" : "-"), tile("Balance", d.balance === null ? "-" : eth(d.balance)),
+      tile("Transactions", d.txTotal === null ? "-" : compact(d.txTotal), "all time"), tile("Token transfers", d.tokenTransfers === null ? "-" : compact(d.tokenTransfers)), tile("Gas used", d.gasUsed === null ? "-" : compact(d.gasUsed)), tile("Unique interactors", compact(s.interactors), "in the latest " + s.n + " transactions" + (s.more ? " (sample)" : "")), tile("Success rate", rate(s.success), "latest transactions"),
+      tile("Lifecycle", d.life, d.lifeWhy), tile("Adoption score", d.adoption.score === null ? "-" : d.adoption.score + " / 100", "site proposal"), tile("Risk indicators to check", String(flags), "see the Security tab")]);
+    if (d.creator) h += '<div class="d-note">Creator ' + lnk(d.creator) + ' &middot; <a href="#builder" class="nf-go" data-dv="' + d.creator + '">open as a Wallet developer</a></div>';
+    h += cols([bars("Transactions per day (latest sample)", s.days.map(function (r) { return [dstr(r[0]).slice(5), r[1]]; }), "var(--d-a)", compact), card("Adoption score breakdown", tbl(["Part", "Weight", "Score"], d.adoption.comps.map(function (c) { return tr([esc(c.k), c.w + "%", c.s === null ? "n/a" : Math.round(c.s) + " / 100"]); })))]);
+    h += card("Recent event logs", d.events.length ? tbl(["Event", "Count in the latest logs"], d.events.map(function (e) { return tr([esc(e.name), e.n]); })) : '<div class="d-empty">No decoded events found.</div>');
+    return h + note("Interactors, success rate and the daily chart use the latest " + s.n + " transactions Blockscout returns, not the full history, so they describe recent use. Lifecycle is decided by the rules written next to it: it is a label from simple rules, not a forecast. The adoption score is this site's own proposal.");
+  }
+  function ct() {
+    var h = sec("Contract explorer", "search a contract name or address") + '<div class="wc-form"><input id="bdQ" type="text" placeholder="Contract name or 0x address" autocomplete="off" spellcheck="false" value="' + esc(qText) + '"><button type="button" class="d-btn on" data-act="search">Search</button></div>';
+    if (SRERR) h += '<div class="d-err">' + esc(SRERR) + "</div>";
+    if (SRBUSY) h += loading("Searching...");
+    if (SR && !SRBUSY) h += '<div class="d-card">' + (SR.length ? tbl(["Contract", "Type", "Verified"], SR.map(function (c) { return tr([cgo(c.a, c.name || short(c.a)), esc(c.type), c.verified ? '<span class="nf-ok">&#10003;</span>' : "-"]); })) : '<div class="d-empty">No contract matched.</div>') + "</div>";
+    if (ctSel) h += ctDetail(ctSel);
+    else if (OV && OV.recentVerified.length) h += sec("Recently verified contracts", "tap one to open it") + '<div class="d-card">' + tbl(["Contract", "Language", "Verified"], OV.recentVerified.map(function (r) { return tr([cgo(r.a, r.name || short(r.a)), esc(r.lang || "-"), r.ts ? ago(r.ts) : "-"]); })) + "</div>";
+    if (WL.length) h += sec("Contract watchlist", "stored in this browser only") + '<div class="d-card">' + tbl(["Contract", ""], WL.map(function (w) { return tr([cgo(w.a, w.name), '<button type="button" class="d-btn sm" data-act="unwatch" data-ct="' + w.a + '">remove</button>']); })) + "</div>" + note("The watchlist only remembers contracts in this browser. The site cannot send alerts; open a contract to see its current lifecycle label and recent activity.");
+    return h;
+  }
+
+  function dp() {
+    if (DPERR && !DP) return errCard("Deployments are unavailable: " + DPERR.slice(0, 140), "retry");
+    if (!DP) return loading("Reading the latest contract deployments (about 15 seconds)...");
+    var d = DP, h = sec("Deployment analytics", "latest 24 hours, from Blockscout") + tiles([tile("Deployments read", compact(d.n), d.more ? "newest only, there are more" : "last 24 hours"), tile("Unique deployers", compact(d.deployers)), tile("Success rate", rate(d.success)), tile("Average deployment fee", d.avgFee === null ? "-" : d.avgFee.toFixed(6) + " ETH"), tile("Window", ((Date.now() - d.from) / 3600000).toFixed(1) + " h", "covered by the sample")]);
+    h += cols([bars("Deployments per hour (UTC)", d.hourly.map(function (r) { return [hstr(r.t), r.n]; }), "var(--d-a)", compact)]);
+    var wk = OV ? agg(OV.newContracts, "W") : [], mo = OV ? agg(OV.newContracts, "M") : [];
+    h += cols([bars("Weekly deployments", wk, "var(--d-b)", compact, OV && OV.newContracts ? "" : "unavailable"), bars("Monthly deployments", mo, "var(--d-c)", compact, OV && OV.newContracts ? "" : "unavailable")]);
+    var gr = OV && OV.newContracts && OV.newContracts.length >= 14 ? (function () { var s = OV.newContracts, a = s.slice(-7).reduce(function (x, r) { return x + r[1]; }, 0), b = s.slice(-14, -7).reduce(function (x, r) { return x + r[1]; }, 0); return b ? (a / b - 1) * 100 : null; })() : null;
+    h += tiles([tile("Growth, last 7 days vs the 7 before", gr === null ? "-" : pct(gr), "new contracts, from the daily history", pc(gr))]);
+    h += sec("Live deployments", "newest first, tap a contract to open it") + '<div class="d-card">' + tbl(["Time", "Contract", "Type", "Deployer", "Status", "Fee"], d.feed.map(function (r) { return tr([txl(r.h, ago(r.ts)), cgo(r.c, r.name || short(r.c)) + (r.verified ? ' <span class="nf-ok">&#10003;</span>' : ""), esc(r.type), dgo(r.f), r.ok ? "success" : '<span class="down">failed</span>', r.fee === null ? "-" : r.fee.toFixed(6)]); })) + "</div>";
+    h += cols([card("New contract categories (newest 25)", tbl(["Category", "Contracts"], d.categories.map(function (c) { return tr([esc(c.name), c.n]); }))), card("Top deployers (this sample)", tbl(["Wallet", "Deployments", "Success"], d.top.slice(0, 8).map(function (r) { return tr([dgo(r.w), compact(r.n), rate(r.rate)]); })))]);
+    return h + note("Deployment counts come from Blockscout's list of contract-creation transactions for the last 24 hours (up to " + compact(d.n) + " read here). Categories are only looked up for the newest 25 contracts. First-time deployers are not shown because that needs each wallet's full history. Weekly and monthly numbers come from the explorer's daily history; the current week and month are still running.");
+  }
+
+  function da() {
+    if (DAERR && !DA) return errCard("dApp data is unavailable: " + DAERR.slice(0, 140), "retry");
+    if (!DA) return loading("Loading dApps (the first load can take up to a minute)...");
+    var d = DA, rows = d.rows.map(function (r) { return { name: r.name, cat: r.cat, tvl: r.tvl, fees: r.fees, rev: r.rev, ch7: r.ch7 }; });
+    var h = sec("dApp analytics", "DeFi dApps on Base, source: DefiLlama") + tiles([tile("DeFi dApps with TVL on Base", compact(d.count)), tile("Of the top 30, earning fees", String(d.active), "fees above zero in 24h"), tile("Total value locked", usd(d.total), "sum over the dApps listed by DefiLlama")]);
+    h += '<div class="d-card">' + tbl([srtH("dapp", "dApp", "name"), srtH("dapp", "Category", "cat"), srtH("dapp", "TVL on Base", "tvl"), srtH("dapp", "Fees 24h", "fees"), srtH("dapp", "Revenue 24h", "rev"), srtH("dapp", "TVL 7d (all chains)", "ch7")], srtRows("dapp", rows).map(function (r) { return tr([esc(r.name), esc(r.cat), usd(r.tvl), r.fees === null ? "n/a" : usd(r.fees), r.rev === null ? "n/a" : usd(r.rev), '<span class="' + pc(r.ch7) + '">' + pct(r.ch7) + "</span>"]); })) + "</div>";
+    return h + note("This covers DeFi dApps only. Daily and monthly active users, retention and new versus returning users are not shown: they need every contract and wallet of each dApp to be matched to it, and a transaction count alone is not a user count. TVL change over 7 days is DefiLlama's figure for the whole dApp on all chains. n/a means DefiLlama has no fee data for it.");
+  }
+
+  function aa() {
+    if (AAERR && !AA) return errCard("Smart wallet data is unavailable: " + AAERR.slice(0, 160), "retry");
+    if (!AA) return loading("Reading ERC-4337 EntryPoint events (about 20 seconds)...");
+    var d = AA, h = sec("Smart wallets and account abstraction", "ERC-4337 EntryPoint events, last " + d.hours.toFixed(1) + " hours") + tiles([tile("UserOperations", compact(d.ops)), tile("Success rate", rate(d.success)), tile("Smart accounts that acted", compact(d.accounts)), tile("New smart accounts", compact(d.newAccounts), "AccountDeployed events"), tile("Sponsored by a paymaster", compact(d.sponsored), rate(d.sponsoredShare) + " of operations"),
+      tile("Gas paid, all operations", d.gasEth.toFixed(4) + " ETH", d.gasUsd !== null ? "about " + usd(d.gasUsd) : ""), tile("Gas sponsored by paymasters", d.sponsoredEth.toFixed(4) + " ETH", d.sponsoredUsd !== null ? "about " + usd(d.sponsoredUsd) : "")]);
+    h += cols([bars("UserOperations per 10 minutes", d.buckets.map(function (r) { return [hstr(r.t), r.n]; }), "var(--d-a)", compact), card("EntryPoint versions", tbl(["Version", "UserOperations"], d.versions.map(function (v) { return tr([esc(v.name), compact(v.n)]); })))]);
+    h += cols([card("Top paymasters", d.paymasters.length ? tbl(["Paymaster", "Operations", "Gas sponsored"], d.paymasters.map(function (p) { return tr([lnk(p.a), compact(p.n), p.eth.toFixed(4) + " ETH"]); })) : '<div class="d-empty">No sponsored operations in this window.</div>'), card("Most active smart accounts", tbl(["Account", "Operations"], d.senders.map(function (p) { return tr([lnk(p.a), compact(p.n)]); })))]);
+    return h + note("Numbers come from the UserOperationEvent and AccountDeployed events of the ERC-4337 EntryPoint contracts (v0.6, v0.7 and v0.8) over the last " + d.hours.toFixed(1) + " hours, so they are a recent window, not totals. Bundler analytics are not shown (they need the sender of each bundle transaction), and smart accounts that use other standards are not seen." + (d.partial ? " The window was read only partly because of provider limits." : ""));
+  }
+
+  function sc() {
+    var h = sec("Contract security indicators", "risk indicators, not a safe or unsafe label") + '<div class="wc-form"><input id="bdS" type="text" placeholder="Contract address (0x...)" autocomplete="off" spellcheck="false" value="' + esc(sText) + '"><button type="button" class="d-btn on" data-act="scan">Check</button></div>';
+    var a = ctSel;
+    if (a) {
+      var d = CT[a];
+      if (CTERR[a]) h += '<div class="d-err">' + esc(CTERR[a]) + "</div>";
+      else if (!d) h += loading("Reading the contract...");
+      else if (d.notContract) h += nd("This address is not a smart contract.");
+      else {
+        var w = d.risks.filter(function (r) { return r.level === "watch"; }).length;
+        h += '<div class="d-card"><div class="d-card-h"><span class="t">' + esc(d.name || short(a)) + '</span><span class="d-src">' + lnk(a) + "</span></div>" + tbl(["Indicator", "Level", "Detail"], d.risks.map(function (r) { return tr([esc(r.k), badge(r.level), esc(r.text)]); })) + "</div>";
+        h += tiles([tile("Points to check", String(w), "indicators marked watch"), tile("Standards found", d.standards.length ? d.standards.join(", ") : "none"), tile("Owner", d.owner ? short(d.owner) : "-"), tile("Implementation", d.impl ? short(d.impl) : "-")]);
+        if (d.upgrades.length) h += card("Upgrade events seen", tbl(["When"], d.upgrades.map(function (u) { return tr([u.ts ? mstr(u.ts) : "block " + u.block]); })), "only in the latest logs");
+      }
+    } else h += nd("Enter a contract address above, or open a contract from the Contracts tab.");
+    return h + note("<b>Verified source code does not mean the contract is safe.</b> This page lists things worth checking: whether the code is readable, whether the contract can be upgraded, who the owner is, and whether it has pause, mint, blacklist or fee-change functions. It reads the contract's public functions and a few on-chain values, it does not audit the code, cannot see who is allowed to call a function, and cannot find hidden backdoors. Upgrade events are limited to the latest logs. Suspicious activity detection is not included.");
+  }
+
+  function ec() {
+    var h = sec("Developer ecosystem", "open source activity and standards");
+    if (GHERR && !GH) h += errCard("GitHub data is unavailable: " + GHERR.slice(0, 140), "retry");
+    else if (!GH) h += loading("Loading GitHub repositories...");
+    else {
+      var rows = GH.repos.map(function (r) { return { name: r.name, org: r.org, stars: r.stars, forks: r.forks, issues: r.issues, lang: r.lang, pushed: r.pushed, url: r.url, desc: r.desc }; });
+      h += tiles([tile("Official repositories", String(rows.length), "orgs base and base-org, no forks or archives"), tile("Stars", compact(rows.reduce(function (s, r) { return s + r.stars; }, 0))), tile("Open issues and PRs", compact(rows.reduce(function (s, r) { return s + r.issues; }, 0)), "as GitHub counts them"), tile("Pushed in the last 30 days", String(rows.filter(function (r) { return r.pushed && Date.now() - r.pushed < 30 * 86400000; }).length))]);
+      h += '<div class="d-card">' + tbl([srtH("gh", "Repository", "name"), srtH("gh", "Stars", "stars"), srtH("gh", "Forks", "forks"), srtH("gh", "Open issues", "issues"), srtH("gh", "Language", "lang"), srtH("gh", "Last push", "pushed")], srtRows("gh", rows).slice(0, 40).map(function (r) { return tr(['<a class="wc-addr" target="_blank" rel="noopener" href="' + esc(r.url) + '">' + esc(r.org + "/" + r.name) + "</a>" + (r.desc ? '<span class="d-src" style="display:block">' + esc(r.desc) + "</span>" : ""), compact(r.stars), compact(r.forks), compact(r.issues), esc(r.lang || "-"), ago(r.pushed)]); })) + "</div>";
+      h += note("Only the official Base GitHub organisations are listed" + (GH.token ? "." : ", and GitHub allows few requests without a token, so the list can be missing at busy times. ") + " Open issues include pull requests (GitHub counts them together). Repositories are not linked to Base contracts, and commit counts alone do not measure developer quality, so no developer ranking is made from them.");
+    }
+    h += sec("Standards among the newest deployments", "from the Deployments sample");
+    h += DP ? '<div class="d-card">' + tbl(["Category", "Contracts (newest 25)"], DP.categories.map(function (c) { return tr([esc(c.name), c.n]); })) + "</div>" : nd("Open the Deployments tab to load this.");
+    return h + note("An ecosystem map of how contracts connect and full ERC-20, 721, 1155, 4626 and 4337 adoption totals are not included: they need an indexer that decodes every contract, which no free source provides. Contract lifecycle is shown for each contract in the Contracts tab.");
+  }
+
+  /* ---------- plumbing ---------- */
+  function view() { return tab === "ov" ? ov() : tab === "dv" ? dv() : tab === "ct" ? ct() : tab === "dp" ? dp() : tab === "da" ? da() : tab === "aa" ? aa() : tab === "sc" ? sc() : ec(); }
+  function render() {
+    var keep = document.activeElement && document.activeElement.id;
+    $("bdBody").innerHTML = view();
+    $("bdUpdated").textContent = OV ? "Updated " + ago(OV.at) : "";
+    if (keep && $(keep)) { try { $(keep).focus(); } catch (e) {} }
+  }
+  function tabs() { $("bdTabs").innerHTML = TABS.map(function (t) { return '<button type="button" class="d-btn' + (t[0] === tab ? " on" : "") + '" data-t="' + t[0] + '">' + t[1] + "</button>"; }).join(""); }
+  function loadOv() { getJson(API + "/overview", 90000).then(function (j) { OV = j; OVERR = ""; }).catch(function (e) { OVERR = e.message || String(e); }).then(render); }
+  function loadDp() { DPERR = ""; getJson(API + "/deployments", 90000).then(function (j) { DP = j; }).catch(function (e) { DPERR = e.message || String(e); }).then(render); }
+  function loadDa(n) { DAERR = ""; getJson(API + "/dapps", 90000).then(function (j) { if (j.pending) { if ((n || 0) < 10) setTimeout(function () { if (!bd.hidden) loadDa((n || 0) + 1); }, 8000); } else DA = j; }).catch(function (e) { DAERR = e.message || String(e); }).then(render); }
+  function loadAa() { AAERR = ""; getJson(API + "/aa", 90000).then(function (j) { AA = j; }).catch(function (e) { AAERR = e.message || String(e); }).then(render); }
+  function loadGh() { GHERR = ""; getJson(API + "/github", 60000).then(function (j) { GH = j; }).catch(function (e) { GHERR = e.message || String(e); }).then(render); }
+  function loadTab() { if (!OV) loadOv(); if ((tab === "dp" || tab === "dv" || tab === "ec") && !DP) loadDp(); if (tab === "da" && !DA) loadDa(); if (tab === "aa" && !AA) loadAa(); if (tab === "ec" && !GH) loadGh(); }
+  function loadDev(a) { if (DEV[a] || DEVERR[a]) return; getJson(API + "/developer?address=" + a, 90000).then(function (d) { DEV[a] = d; }).catch(function (e) { DEVERR[a] = e.message || String(e); }).then(render); }
+  function loadCt(a) { if (CT[a] || CTERR[a]) return; getJson(API + "/contract?address=" + a, 90000).then(function (d) { CT[a] = d; }).catch(function (e) { CTERR[a] = e.message || String(e); }).then(render); }
+  function openCt(a, goTab) { ctSel = a; tab = goTab || "ct"; tabs(); render(); loadCt(a); window.scrollTo(0, 0); }
+  function openDev(a) { devSel = a; devSel2 = null; dText = a; tab = "dv"; tabs(); render(); loadDev(a); loadTab(); window.scrollTo(0, 0); }
+  function okAddr(s) { return /^0x[0-9a-f]{40}$/.test(s); }
+  function doSearch() {
+    var q = qText.trim(); SR = null; SRERR = "";
+    if (okAddr(q.toLowerCase())) { openCt(q.toLowerCase()); return; }
+    if (q.length < 2) { SRERR = "Type at least 2 characters or a full 0x address."; render(); return; }
+    SRBUSY = true; render();
+    getJson(API + "/search?q=" + encodeURIComponent(q), 30000).then(function (j) { SR = j.items || []; }).catch(function (e) { SRERR = e.message || String(e); }).then(function () { SRBUSY = false; render(); });
+  }
+  bd.addEventListener("click", function (e) {
+    var so = e.target.closest("[data-sort]"); if (so) { e.preventDefault(); var sp = so.getAttribute("data-sort").split("|"); SORT[sp[0]] = { k: sp[1], d: sp[2] }; render(); return; }
+    var tb = e.target.closest("#bdTabs [data-t]"); if (tb) { tab = tb.getAttribute("data-t"); tabs(); render(); loadTab(); return; }
+    var gg = e.target.closest("[data-g]"); if (gg) { gran = gg.getAttribute("data-g"); render(); return; }
+    var c = e.target.closest("[data-ct]"); if (c && !c.getAttribute("data-act")) { e.preventDefault(); openCt(c.getAttribute("data-ct")); return; }
+    var dv = e.target.closest("[data-dv]"); if (dv) { e.preventDefault(); openDev(dv.getAttribute("data-dv")); return; }
+    var x = e.target.closest("[data-act]"); if (!x) return;
+    var act = x.getAttribute("data-act"), a = x.getAttribute("data-ct");
+    if (act === "search") doSearch();
+    else if (act === "ctclose") { ctSel = null; render(); }
+    else if (act === "watch") { var i = -1; WL.forEach(function (w, k) { if (w.a === a) i = k; }); if (i >= 0) WL.splice(i, 1); else WL.push({ a: a, name: CT[a] && CT[a].name ? CT[a].name : short(a) }); sv("bd_watch", WL); render(); }
+    else if (act === "unwatch") { WL = WL.filter(function (w) { return w.a !== a; }); sv("bd_watch", WL); render(); }
+    else if (act === "dev") { var d1 = dText.trim().toLowerCase(); if (!okAddr(d1)) { DEVERR[d1 || "x"] = "Enter a valid 0x wallet address."; devSel = d1 || "x"; render(); return; } delete DEVERR[d1]; devSel = d1; devSel2 = null; render(); loadDev(d1); loadTab(); }
+    else if (act === "dev2") { var d2 = dText2.trim().toLowerCase(); if (!devSel || !okAddr(d2)) { devSel2 = null; render(); return; } devSel2 = d2; delete DEVERR[d2]; render(); loadDev(d2); }
+    else if (act === "scan") { var s = sText.trim().toLowerCase(); if (okAddr(s)) openCt(s, "sc"); }
+    else if (act === "retry") { OVERR = ""; DPERR = ""; DAERR = ""; AAERR = ""; GHERR = ""; if (!OV) loadOv(); if (!DP) loadDp(); if (tab === "da" && !DA) loadDa(); if (tab === "aa" && !AA) loadAa(); if (tab === "ec" && !GH) loadGh(); render(); }
+  });
+  bd.addEventListener("input", function (e) { if (e.target.id === "bdQ") qText = e.target.value; if (e.target.id === "bdDv") dText = e.target.value; if (e.target.id === "bdDv2") dText2 = e.target.value; if (e.target.id === "bdS") sText = e.target.value; });
+  bd.addEventListener("keydown", function (e) { if (e.key !== "Enter") return; if (e.target.id === "bdQ") doSearch(); if (e.target.id === "bdDv") bd.querySelector('[data-act="dev"]').click(); if (e.target.id === "bdDv2") bd.querySelector('[data-act="dev2"]').click(); if (e.target.id === "bdS") bd.querySelector('[data-act="scan"]').click(); });
+  document.addEventListener("bd:show", function () { tabs(); render(); loadTab(); });
+  $("bdBack").addEventListener("click", function () { location.hash = "map"; });
+  tabs();
+  window.__bd = { set: function (o) { for (var k in o) { if (k === "OV") OV = o[k]; if (k === "DP") DP = o[k]; if (k === "DA") DA = o[k]; if (k === "AA") AA = o[k]; if (k === "GH") GH = o[k]; if (k === "CT") CT = o[k]; if (k === "DEV") DEV = o[k]; if (k === "ctSel") ctSel = o[k]; if (k === "devSel") devSel = o[k]; if (k === "devSel2") devSel2 = o[k]; } }, view: view, tab: function (t) { tab = t; } };
 })();
 </script>
 </body>
