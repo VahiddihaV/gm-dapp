@@ -4211,5 +4211,49 @@ try {
   window.__bd = { set: function (o) { for (var k in o) { if (k === "OV") OV = o[k]; if (k === "DP") DP = o[k]; if (k === "DA") DA = o[k]; if (k === "AA") AA = o[k]; if (k === "GH") GH = o[k]; if (k === "CT") CT = o[k]; if (k === "DEV") DEV = o[k]; if (k === "ctSel") ctSel = o[k]; if (k === "devSel") devSel = o[k]; if (k === "devSel2") devSel2 = o[k]; } }, view: view, tab: function (t) { tab = t; } };
 })();
 </script>
+<style>
+  /* ===== Hollow black labels that rise on their own hover ===== */
+  html .pz { --pz-ts: #05070d; --pz-depth: #5d6470; }
+  html[data-theme="dark"] .pz { --pz-ts: #f2f6ff; --pz-depth: #6b7aa0; }
+  .pz-words { transform-box: fill-box; transform-origin: center; transition: transform .25s cubic-bezier(.2,.9,.3,1.3), filter .25s; }
+  .pz-words text { transition: transform .25s cubic-bezier(.2,.9,.3,1.3); }
+  .pz-line .pz-words .pz-depth text { stroke: var(--pz-depth); filter: none; }
+  .pz-words.pop { transform: scale(1.14); filter: drop-shadow(0 9px 5px rgba(0,0,0,.35)); }
+  .pz-words.pop .pz-face text { transform: translateY(-7px); }
+  .pz-words.pop .pz-d2 text { transform: translateY(-4.6px); }
+  .pz-words.pop .pz-d1 text { transform: translateY(-2.3px); }
+  .pz-pend:has(.pop) { animation-play-state: paused; }
+  @media (prefers-reduced-motion: reduce) { .pz-words, .pz-words text { transition: none; } }
+</style>
+<script>
+(function () {
+  var pz = document.getElementById("pz");
+  if (!pz) return;
+  var words = pz.querySelectorAll(".pz-txl .pz-words"), hits = pz.querySelectorAll(".pz-hit"), pieces = pz.querySelectorAll(".pz-piece");
+  var noHover = window.matchMedia("(hover: none)");
+  Array.prototype.forEach.call(words, function (w, k) {
+    var NS = "http://www.w3.org/2000/svg";
+    function layer(cls) { var g = document.createElementNS(NS, "g"); g.setAttribute("class", cls); return g; }
+    var face = layer("pz-face");
+    while (w.firstChild) face.appendChild(w.firstChild);
+    ["pz-depth pz-d0", "pz-depth pz-d1", "pz-depth pz-d2"].forEach(function (c) {
+      var g = layer(c);
+      Array.prototype.forEach.call(face.children, function (t) { g.appendChild(t.cloneNode(true)); });
+      w.appendChild(g);
+    });
+    w.appendChild(face);
+    function pop(on) { w.classList.toggle("pop", on); }
+    hits[k].addEventListener("pointermove", function (e) {
+      if (e.pointerType === "touch") return;
+      var r = w.getBoundingClientRect(), m = w.classList.contains("pop") ? 8 : 2;
+      pop(e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m);
+    });
+    hits[k].addEventListener("pointerleave", function () { pop(false); });
+    hits[k].addEventListener("focus", function () { if (hits[k].matches(":focus-visible")) pop(true); });
+    hits[k].addEventListener("blur", function () { pop(false); });
+    new MutationObserver(function () { if (noHover.matches) pop(pieces[k].classList.contains("is-up")); }).observe(pieces[k], { attributes: true, attributeFilter: ["class"] });
+  });
+})();
+</script>
 </body>
 </html>
