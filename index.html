@@ -4117,7 +4117,7 @@ try {
   }
 
   function aa() {
-    if (AAERR && !AA) return errCard("Smart wallet data is unavailable: " + AAERR.slice(0, 160), "retry");
+    if (AAERR && !AA) return errCard("Smart wallet data is unavailable: " + AAERR.slice(0, 500), "retry");
     if (!AA) return loading("Reading ERC-4337 EntryPoint events (about 20 seconds)...");
     var d = AA, h = sec("Smart wallets and account abstraction", "ERC-4337 EntryPoint events, last " + (d.hours < 1 ? Math.round(d.hours * 60) + " minutes" : d.hours.toFixed(1) + " hours")) + tiles([tile("UserOperations", compact(d.ops)), tile("Success rate", rate(d.success)), tile("Smart accounts that acted", compact(d.accounts)), tile("New smart accounts", compact(d.newAccounts), "AccountDeployed events"), tile("Sponsored by a paymaster", compact(d.sponsored), rate(d.sponsoredShare) + " of operations"),
       tile("Gas paid, all operations", d.gasEth.toFixed(4) + " ETH", d.gasUsd !== null ? "about " + usd(d.gasUsd) : ""), tile("Gas sponsored by paymasters", d.sponsoredEth.toFixed(4) + " ETH", d.sponsoredUsd !== null ? "about " + usd(d.sponsoredUsd) : "")]);
