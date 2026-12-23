@@ -3552,7 +3552,13 @@ try {
       }
       h += note("Net flow is the change in circulating supply on Base (new minting minus redemptions), which is how DefiLlama measures inflows and outflows. Transfer volume needs an indexer and is not included.");
     } else if (tab === "br") {
-      h += sec("Bridge analytics", "source: DefiLlama, official Base bridge");
+      var bv = d.bridgeVol;
+      h += sec("Bridge volume on Base", "source: DefiLlama, rolling totals, the range buttons do not apply");
+      if (!bv) h += missing("bridgevol", "bridge volume");
+      else h += tiles([tile("Volume, 24h", usd(bv.v24)), tile("Volume, 7 days", usd(bv.v7), pct(bv.ch7) + " vs the previous 7 days", pc(bv.ch7)), tile("Volume, 30 days", usd(bv.v30), pct(bv.ch30) + " vs the previous 30 days", pc(bv.ch30))]) +
+        '<div class="d-card" style="margin-top:10px">' + tbl(["Bridge", "24h", "7 days", "30 days", "7d share"], bv.top.map(function (p, i) { return [(i + 1) + ". " + esc(p.name) + (p.dc ? " *" : ""), usd(p.v24), usd(p.v7), usd(p.v30), p.dc || !bv.sum7 ? "-" : (100 * (p.v7 || 0) / bv.sum7).toFixed(1) + "%"]; })) + "</div>" +
+        note("* DefiLlama marks this bridge as double counted, so it has no share. Shares are of the sum of the other listed bridges. Volume combines money entering and leaving Base.");
+      h += sec("Official Base bridge", "source: DefiLlama");
       if (!br) h += missing("bridges", "bridge data");
       else {
         var BS = br.series, dif = BS.slice(1).map(function (r, k) { return [r[0], r[1] - BS[k][1]]; }), bn = lastV(BS);
@@ -3562,7 +3568,7 @@ try {
         h += sec("Right now", "a snapshot") + tiles([tile("Locked in the Base bridge", usd(bn), "official bridge, Ethereum side"), tile("Change, 24h", usd(bw(1)), pct(chg(BS, 1)), pc(bw(1)))]);
         h += cols([line("Value locked in the Base bridge (USD)", BS, "var(--d-b)", usd, false), netBars("Daily change in locked value (USD)", dif)]);
       }
-      h += note("DefiLlama's bridge volume data (inflows, outflows, top bridges, source and destination chains) is now paid-only, so exact flows are not shown. Instead this tab shows the value locked in the official Base bridge. A rise is mostly deposits into Base and a fall is mostly withdrawals, but token price moves also change the number, so treat the daily change as an estimate. Third-party bridges such as Across or Stargate are not included.");
+      h += note("The free volume data has no split between inflows and outflows and no source or destination chains. The section below shows the value locked in the official Base bridge. A rise is mostly deposits into Base and a fall is mostly withdrawals, but token price moves also change the number, so treat the daily change as an estimate. Third-party bridges are not part of this locked value number.");
     } else {
       h += sec("Yield analytics", "source: DefiLlama Yields, pools with TVL of $1M or more");
       if (!ys) h += missing("yields", "yield data");
