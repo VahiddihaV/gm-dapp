@@ -255,6 +255,8 @@ try {
   @media (max-width: 900px) { .wc-pair { grid-template-columns: 1fr; } .wc-head .wc-title { flex-basis: 100%; order: 3; text-align: left; } .wc-head .wc-chip { margin-left: auto; } }
 
   .legacy-hidden { display: none !important; }
+  /* GM and Deploy are moved into Wallet Analytics by script: never paint them in their old place */
+  .stage > .wrap > .card, .stage > .wrap > p.muted { display: none !important; }
 
   /* ===== Centered, smaller puzzle ===== */
   .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: none; margin: 0 auto; gap: 12px; }
