@@ -3560,11 +3560,17 @@ try {
       h += note("Net flow is the change in circulating supply on Base (new minting minus redemptions), which is how DefiLlama measures inflows and outflows. Transfer volume needs an indexer and is not included.");
     } else if (tab === "br") {
       var bv = d.bridgeVol;
-      h += sec("Bridge volume on Base", "source: DefiLlama, rolling totals, the range buttons do not apply");
+      h += sec("Bridge volume on Base", "source: DefiLlama, last " + R);
+      var k = rng === 7 ? "v7" : rng === 30 ? "v30" : null;
       if (!bv) h += missing("bridgevol", "bridge volume");
-      else h += tiles([tile("Volume, 24h", usd(bv.v24)), tile("Volume, 7 days", usd(bv.v7), pct(bv.ch7) + " vs the previous 7 days", pc(bv.ch7)), tile("Volume, 30 days", usd(bv.v30), pct(bv.ch30) + " vs the previous 30 days", pc(bv.ch30))]) +
-        '<div class="d-card" style="margin-top:10px">' + tbl(["Bridge", "24h", "7 days", "30 days", "7d share"], bv.top.map(function (p, i) { return [(i + 1) + ". " + esc(p.name) + (p.dc ? " *" : ""), usd(p.v24), usd(p.v7), usd(p.v30), p.dc || !bv.sum7 ? "-" : (100 * (p.v7 || 0) / bv.sum7).toFixed(1) + "%"]; })) + "</div>" +
-        note("* DefiLlama marks this bridge as double counted, so it has no share. Shares are of the sum of the other listed bridges. Volume combines money entering and leaving Base.");
+      else if (!k) h += nd("The free DefiLlama data has bridge volume for 7 and 30 days only, not " + R + ". Pick 7D or 30D.");
+      else {
+        var sum = bv.top.reduce(function (s, p) { return s + (p.dc ? 0 : p[k] || 0); }, 0), ch = rng === 7 ? bv.ch7 : bv.ch30;
+        var list = bv.top.slice().sort(function (a, b) { return (b[k] || 0) - (a[k] || 0); }).slice(0, 15);
+        h += tiles([tile("Volume, last " + R, usd(bv[k]), pct(ch) + " vs the previous " + R, pc(ch)), tile("Average per day", usd(bv[k] / rng), "last " + R), tile("Volume, 24h", usd(bv.v24), "does not follow the range")]) +
+          '<div class="d-card" style="margin-top:10px">' + tbl(["Bridge", "Volume, " + R, "Share"], list.map(function (p, n) { return [(n + 1) + ". " + esc(p.name) + (p.dc ? " *" : ""), usd(p[k]), p.dc || !sum ? "-" : (100 * (p[k] || 0) / sum).toFixed(1) + "%"]; })) + "</div>" +
+          note("* DefiLlama marks this bridge as double counted, so it has no share. Volume combines money entering and leaving Base.");
+      }
       h += sec("Official Base bridge", "source: DefiLlama");
       if (!br) h += missing("bridges", "bridge data");
       else {
