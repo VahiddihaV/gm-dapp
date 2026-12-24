@@ -2944,6 +2944,9 @@ try {
   function dser(x, fn) { return x && x.daily ? x.daily.map(fn).filter(function (p) { return p[1] !== null && p[1] !== undefined && isFinite(p[1]); }) : []; }
   function chartOrNote(title, s, color, fmt, zero) { return s.length >= 2 ? cols([chart(title, s, color, fmt, zero)]) : note("The chart for " + esc(title.toLowerCase()) + " needs samples from at least two different days, so it appears after the second day of collecting."); }
 
+  /* Blocks on a UTC day: 2 s blocks until 5 Nov 2026 18:00, then 200 ms */
+  function blocksOn(t) { var sw = Date.UTC(2026, 10, 5, 18) / 1000, before = Math.max(0, Math.min(86400, sw - t)); return before / 2 + (86400 - before) / 0.2; }
+
   function view() {
     var d = data, S = d.series || {}, b = d.blocks, h = "", R = rng === 1 ? "24 hours" : rng + " days", up = function (v) { return v === null ? "" : v >= 0 ? "up" : "down"; };
     if (tab === "act") {
@@ -2956,8 +2959,8 @@ try {
       h += note("Failed and successful transactions are not split here because no free source gives that daily split for Base.");
     } else if (tab === "blk") {
       if (b && b.blockTime && S.tx) {
-        var bpd = 86400 / b.blockTime, tpb = S.tx.map(function (p) { return [p[0], p[1] / bpd]; });
-        h += sec("Over the selected range", "estimated from daily transactions") + tiles([tile("Avg transactions per block", avgN(tpb) === null ? "-" : avgN(tpb).toFixed(1), "last " + R + ", estimate"), tile("Blocks per day", compact(bpd), "at the current block time")]) +
+        var bpd = 86400 / b.blockTime, tpb = S.tx.map(function (p) { return [p[0], p[1] / blocksOn(p[0])]; });
+        h += sec("Over the selected range", "estimated from daily transactions") + tiles([tile("Avg transactions per block", avgN(tpb) === null ? "-" : avgN(tpb).toFixed(1), "last " + R + ", estimate"), tile("Blocks per day", compact(bpd), "now, since 5 Nov 2026")]) +
           cols([chart("Estimated transactions per block", tpb, "var(--d-a)", function (v) { return v.toFixed(1); }, true)]);
       }
       h += sec("Latest blocks", "Live, the date range does not apply. Source: Blockscout, last " + (b ? b.sample : 0) + " blocks");
@@ -2968,7 +2971,7 @@ try {
         h += '<div class="d-card" style="margin-top:10px"><div class="d-scroll"><table class="d-table"><tr><th>Block</th><th>Age</th><th>Tx</th><th>Gas used</th><th>Base fee</th></tr>' +
           b.rows.map(function (r) { return "<tr><td>" + r.h.toLocaleString("en-US") + "</td><td>" + Math.max(0, Math.round((Date.now() - r.ts) / 1000)) + "s</td><td>" + (r.tx === null ? "-" : r.tx) + "</td><td>" + compact(r.gas) + "</td><td>" + gwei(r.fee) + "</td></tr>"; }).join("") + "</table></div></div>";
       }
-      h += note("The top section follows the range buttons and is an estimate: daily transactions divided by the number of blocks per day at the current block time. The Latest blocks cards and table are live and do not change with the range.");
+      h += note("The top section follows the range buttons and is an estimate: daily transactions divided by the number of blocks on that day (2 s blocks before 5 Nov 2026, 200 ms after). The Latest blocks cards and table are live and do not change with the range.");
     } else if (tab === "gas") {
       var gs = d.gas;
       h += sec("Gas", "sources: Base node, Blockscout, growthepie") + tiles([tile("Gas price now", d.nodeGas === null || d.nodeGas === undefined ? "-" : gwei(d.nodeGas), "live, from a Base node"),
@@ -3001,14 +3004,14 @@ try {
       h += chartOrNote("Share of transactions that deploy a contract (%)", dser(d.txHist, function (r) { return [r[0], r[1] ? 100 * r[3] / r[1] : null]; }), "var(--d-c)", function (v) { return v.toFixed(2) + "%"; }, true);
       h += note("These are estimates, not exact counts: the data service samples the latest transactions every few minutes and scales the share up to the daily transaction count. Unique contract deployers are not included.");
     } else {
-      var sh0 = d.smartHist, w0 = sh0 && sh0.win[rng], bt0 = (b && b.blockTime) || 2, bpd0 = 86400 / bt0;
+      var sh0 = d.smartHist, w0 = sh0 && sh0.win[rng], bt0 = (b && b.blockTime) || 0.2, bpd0 = 86400 / bt0;
       h += sec("Smart wallets over the selected range", "estimated from samples saved by the data service");
       if (!sh0 || !w0 || !w0.n || !w0.b) h += '<div class="d-card d-empty">History is still being collected. It builds up while the site is visited (and faster if the cron trigger is set). Check back later.</div>';
       else {
         var cover = Math.min(100, (100 * w0.b * bt0) / (Math.min(rng * 86400, (Date.now() - w0.since) / 1000 + 1))), s2 = function (x) { return w0.u ? (100 * x / w0.u).toFixed(1) + "%" : "-"; };
-        h += tiles([tile("Estimated UserOps per day", compact((w0.u / w0.b) * bpd0), "average over the last " + R), tile("Sponsored by a paymaster", s2(w0.sp), "of sampled UserOps"), tile("Failed UserOperations", s2(w0.f), "of sampled UserOps"),
+        h += tiles([tile("Estimated UserOps per day", compact((function () { var x = sh0.daily.slice(-rng), n = 0, t = 0; x.forEach(function (r) { if (r[1]) { t += (r[2] / r[1]) * blocksOn(r[0]) * r[3]; n += r[3]; } }); return n ? t / n : null; })()), "average over the last " + R), tile("Sponsored by a paymaster", s2(w0.sp), "of sampled UserOps"), tile("Failed UserOperations", s2(w0.f), "of sampled UserOps"),
           tile("Samples used", String(w0.n), "cover about " + cover.toFixed(1) + "% of the time")]);
-        var sser = sh0.daily.map(function (r) { return [r[0], (r[2] / r[1]) * bpd0]; });
+        var sser = sh0.daily.map(function (r) { return [r[0], (r[2] / r[1]) * blocksOn(r[0])]; });
         h += sser.length >= 2 ? cols([chart("Estimated UserOps per day", sser, "var(--d-c)", compact, true)]) : note("The chart needs samples from at least two different days, so it will appear after the second day of collecting.");
         h += note("These are estimates, not exact counts: short samples of blocks are scaled up to a full day. The more samples, the closer they get. History starts from the first sample saved, so long ranges show fewer days at first.");
       }
@@ -3016,7 +3019,7 @@ try {
       h += sec("Live sample", "source: ERC-4337 EntryPoint logs, latest blocks");
       if (!sm) h += '<div class="d-card d-empty">Could not read smart wallet activity: ' + esc((d.errors && d.errors.smart) || "no data") + "</div>";
       else {
-        var mins = Math.round((sm.blocks * ((b && b.blockTime) || 2)) / 60 * 10) / 10, sh = function (x) { return sm.userOps ? (100 * x / sm.userOps).toFixed(1) + "%" : "-"; };
+        var mins = Math.round((sm.blocks * ((b && b.blockTime) || 0.2)) / 60 * 10) / 10, sh = function (x) { return sm.userOps ? (100 * x / sm.userOps).toFixed(1) + "%" : "-"; };
         h += tiles([tile("UserOperations in the sample", compact(sm.userOps), "last " + sm.blocks + " blocks, about " + mins + " min"), tile("Sponsored by a paymaster", sh(sm.sponsored), compact(sm.sponsored) + " UserOps"),
           tile("Failed UserOperations", sh(sm.failed), compact(sm.failed) + " UserOps"), tile("Unique smart accounts", compact(sm.senders), "in the sample"), tile("EntryPoint v0.7 share", sh(sm.v07), compact(sm.v07) + " v0.7, " + compact(sm.v06) + " v0.6")]);
       }
