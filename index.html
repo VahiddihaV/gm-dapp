@@ -2941,7 +2941,12 @@ try {
       ]) + cols([chart("Daily transactions", S.tx, "var(--d-a)", compact, true), chart("Daily active addresses", S.daa, "var(--d-b)", compact, true)]);
       h += note("Failed and successful transactions are not split here because no free source gives that daily split for Base.");
     } else if (tab === "blk") {
-      h += sec("Latest blocks", "source: Blockscout, live, last " + (b ? b.sample : 0) + " blocks");
+      if (b && b.blockTime && S.tx) {
+        var bpd = 86400 / b.blockTime, tpb = S.tx.map(function (p) { return [p[0], p[1] / bpd]; });
+        h += sec("Over the selected range", "estimated from daily transactions") + tiles([tile("Avg transactions per block", avgN(tpb) === null ? "-" : avgN(tpb).toFixed(1), "last " + R + ", estimate"), tile("Blocks per day", compact(bpd), "at the current block time")]) +
+          cols([chart("Estimated transactions per block", tpb, "var(--d-a)", function (v) { return v.toFixed(1); }, true)]);
+      }
+      h += sec("Latest blocks", "Live, the date range does not apply. Source: Blockscout, last " + (b ? b.sample : 0) + " blocks");
       if (!b) h += '<div class="d-card d-empty">Block data is unavailable right now.</div>';
       else {
         h += tiles([tile("Latest block", b.latest.toLocaleString("en-US")), tile("Avg block time", b.blockTime ? b.blockTime.toFixed(2) + " s" : "-"), tile("Avg transactions per block", compact(b.avgTx)),
@@ -2949,12 +2954,7 @@ try {
         h += '<div class="d-card" style="margin-top:10px"><div class="d-scroll"><table class="d-table"><tr><th>Block</th><th>Age</th><th>Tx</th><th>Gas used</th><th>Base fee</th></tr>' +
           b.rows.map(function (r) { return "<tr><td>" + r.h.toLocaleString("en-US") + "</td><td>" + Math.max(0, Math.round((Date.now() - r.ts) / 1000)) + "s</td><td>" + (r.tx === null ? "-" : r.tx) + "</td><td>" + compact(r.gas) + "</td><td>" + gwei(r.fee) + "</td></tr>"; }).join("") + "</table></div></div>";
       }
-      if (b && b.blockTime && S.tx) {
-        var bpd = 86400 / b.blockTime, tpb = S.tx.map(function (p) { return [p[0], p[1] / bpd]; });
-        h += sec("Over the selected range", "estimated from daily transactions") + tiles([tile("Avg transactions per block", avgN(tpb) === null ? "-" : avgN(tpb).toFixed(1), "last " + R + ", estimate"), tile("Blocks per day", compact(bpd), "at the current block time")]) +
-          cols([chart("Estimated transactions per block", tpb, "var(--d-a)", function (v) { return v.toFixed(1); }, true)]);
-      }
-      h += note("The first five cards and the block table are live and do not change with the range. The range section is an estimate: daily transactions divided by the number of blocks per day at the current block time.");
+      h += note("The top section follows the range buttons and is an estimate: daily transactions divided by the number of blocks per day at the current block time. The Latest blocks cards and table are live and do not change with the range.");
     } else if (tab === "gas") {
       var gs = d.gas;
       h += sec("Gas", "sources: Base node, Blockscout, growthepie") + tiles([tile("Gas price now", d.nodeGas === null || d.nodeGas === undefined ? "-" : gwei(d.nodeGas), "live, from a Base node"),
