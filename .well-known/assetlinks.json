@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "xyz.inforbit.app",
+    "sha256_cert_fingerprints": ["78:5D:47:42:61:94:6F:84:05:25:62:55:0B:A0:3D:78:71:5C:C2:EF:21:4C:8E:E7:22:09:53:B3:42:3E:92:F9"]
+  }
+}]
