@@ -4061,7 +4061,7 @@ try {
     return order.slice(mode === "W" ? -17 : -5).map(function (k) { return [mode === "W" ? k.slice(5) : k, m[k]]; });
   }
   function badge(level) { return '<span class="bd-b bd-' + level + '">' + (level === "watch" ? "watch" : level === "ok" ? "ok" : "info") + "</span>"; }
-  function errCard(msg, act) { return '<div class="d-card d-empty">' + esc(msg) + (act ? ' <button type="button" class="d-btn sm" data-act="' + act + '">Retry</button>' : "") + "</div>"; }
+  function errCard(msg, act) { if (/http 40[24]/.test(msg)) msg = "This data is temporarily unavailable."; return '<div class="d-card d-empty">' + esc(msg) + (act ? ' <button type="button" class="d-btn sm" data-act="' + act + '">Retry</button>' : "") + "</div>"; }
   function loading(m) { return nd(m || "Loading..."); }
 
   /* ---------- views ---------- */
@@ -4108,13 +4108,13 @@ try {
         h += sec("Comparison", "") + '<div class="d-card">' + tbl(["Metric", "Wallet A", "Wallet B"], rows.map(function (r) { var x = r[1], y = r[2], wa = x !== null && y !== null && x > y, wb = x !== null && y !== null && y > x; return tr([r[0], '<span class="' + (wa ? "up" : "") + '">' + (x === null ? "n/a" : r[3](x)) + "</span>", '<span class="' + (wb ? "up" : "") + '">' + (y === null ? "n/a" : r[3](y)) + "</span>"]); })) + "</div>";
       }
     }
-    h += sec("Top deployers", "latest deployments (about 24 hours), ranked by a combined score");
+    h += sec("Top deployers", DP && DP.source === "alchemy" ? "from sampled blocks, ranked by a combined score" : "latest deployments (about 24 hours), ranked by a combined score");
     if (!DP) h += DPERR ? errCard("Deployments are unavailable: " + DPERR.slice(0, 120), "retry") : loading("Loading deployments...");
     else {
       var top = DP.top.map(function (r) { return { w: r.w, n: r.n, rate: r.rate, score: r.score, fee: r.fee }; });
       h += '<div class="d-card">' + tbl([srtH("top", "Wallet", "w"), srtH("top", "Deployments", "n"), srtH("top", "Success", "rate"), srtH("top", "Gas paid", "fee"), srtH("top", "Combined score", "score")], srtRows("top", top).map(function (r) { return tr([dgo(r.w), compact(r.n), rate(r.rate), r.fee ? r.fee.toFixed(4) + " ETH" : "-", r.score]); })) + "</div>" + note("The score gives half to the number of deployments (log scale, so 50 deployments is already full marks) and half to the success rate. Bulk deployers of identical contracts are common on Base, so a high deployment count alone does not mean a good builder.");
     }
-    return h + note("<b>Developer, deployer and creator are different things.</b> A developer is a person or team, a deployer is the wallet that sent the deployment transaction, and the creator is the address recorded as having created the contract (for factory deployments it is the factory). This page only knows wallets, so it says Wallet developer, never a real identity. Deployments are read from the newest ones Blockscout returns (up to 400 per wallet).");
+    return h + note("<b>Developer, deployer and creator are different things.</b> A developer is a person or team, a deployer is the wallet that sent the deployment transaction, and the creator is the address recorded as having created the contract (for factory deployments it is the factory). This page only knows wallets, so it says Wallet developer, never a real identity. Deployments are read from the newest ones Blockscout returns (up to 400 per wallet). When Blockscout is unavailable, Alchemy is used instead: only successful direct deployments are listed, and verification, usage and the score are not available.");
   }
 
   function ctDetail(a) {
@@ -4145,7 +4145,7 @@ try {
   function dp() {
     if (DPERR && !DP) return errCard("Deployments are unavailable: " + DPERR.slice(0, 140), "retry");
     if (!DP) return loading("Reading the latest contract deployments (about 15 seconds)...");
-    var d = DP, h = sec("Deployment analytics", "latest 24 hours, from Blockscout") + tiles([tile("Deployments read", compact(d.n), d.more ? "newest only, there are more" : "last 24 hours"), tile("Unique deployers", compact(d.deployers)), tile("Success rate", rate(d.success)), tile("Average deployment fee", d.avgFee === null ? "-" : d.avgFee.toFixed(6) + " ETH"), tile("Window", ((Date.now() - d.from) / 3600000).toFixed(1) + " h", "covered by the sample")]);
+    var d = DP, al = d.source === "alchemy", h = sec("Deployment analytics", al ? "sample of recent blocks, from Alchemy" : "latest 24 hours, from Blockscout") + tiles([tile("Deployments read", compact(d.n), d.more ? "newest only, there are more" : "last 24 hours"), tile("Unique deployers", compact(d.deployers)), tile("Success rate", rate(d.success)), tile("Average deployment fee", d.avgFee === null ? "-" : d.avgFee.toFixed(6) + " ETH"), tile(al ? "Oldest in the list" : "Window", al ? ago(d.from) : ((Date.now() - d.from) / 3600000).toFixed(1) + " h", al ? "sample, not every block" : "covered by the sample")]);
     h += cols([bars("Deployments per hour (UTC)", d.hourly.map(function (r) { return [hstr(r.t), r.n]; }), "var(--d-a)", compact)]);
     var wk = OV ? agg(OV.newContracts, "W") : [], mo = OV ? agg(OV.newContracts, "M") : [];
     h += cols([bars("Weekly deployments", wk, "var(--d-b)", compact, OV && OV.newContracts ? "" : "unavailable"), bars("Monthly deployments", mo, "var(--d-c)", compact, OV && OV.newContracts ? "" : "unavailable")]);
@@ -4153,7 +4153,7 @@ try {
     h += tiles([tile("Growth, last 7 days vs the 7 before", gr === null ? "-" : pct(gr), "new contracts, from the daily history", pc(gr))]);
     h += sec("Live deployments", "newest first, tap a contract to open it") + '<div class="d-card">' + tbl(["Time", "Contract", "Type", "Deployer", "Status", "Fee"], d.feed.map(function (r) { return tr([txl(r.h, ago(r.ts)), cgo(r.c, r.name || short(r.c)) + (r.verified ? ' <span class="nf-ok">&#10003;</span>' : ""), esc(r.type), dgo(r.f), r.ok ? "success" : '<span class="down">failed</span>', r.fee === null ? "-" : r.fee.toFixed(6)]); })) + "</div>";
     h += cols([card("New contract categories (newest 25)", tbl(["Category", "Contracts"], d.categories.map(function (c) { return tr([esc(c.name), c.n]); }))), card("Top deployers (this sample)", tbl(["Wallet", "Deployments", "Success"], d.top.slice(0, 8).map(function (r) { return tr([dgo(r.w), compact(r.n), rate(r.rate)]); })))]);
-    return h + note("Deployment counts come from Blockscout's list of contract-creation transactions for the last 24 hours (up to " + compact(d.n) + " read here). Categories are only looked up for the newest 25 contracts. First-time deployers are not shown because that needs each wallet's full history. Weekly and monthly numbers come from the explorer's daily history; the current week and month are still running.");
+    return h + note(al ? "These are samples: each refresh reads the newest 60 blocks and keeps what it finds for 24 hours, so the numbers are not totals for Base. Contracts created by factory contracts are not seen, and names and verification are not available." : "Deployment counts come from Blockscout's list of contract-creation transactions for the last 24 hours (up to " + compact(d.n) + " read here). Categories are only looked up for the newest 25 contracts. First-time deployers are not shown because that needs each wallet's full history. Weekly and monthly numbers come from the explorer's daily history; the current week and month are still running.");
   }
 
   function da() {
