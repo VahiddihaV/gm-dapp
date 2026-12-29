@@ -760,12 +760,49 @@ try {
   window.addEventListener("eip6963:announceProvider", (e) => addWallet(e.detail));
   window.dispatchEvent(new Event("eip6963:requestProvider"));
 
-  function getWalletList() {
-    if (wallets.length > 0) return wallets;
-    if (window.ethereum) {
-      return [{ info: { name: "Browser wallet", icon: "", rdns: "injected", uuid: "injected" }, provider: window.ethereum }];
+  /* ---------- WalletConnect (mobile wallets), loaded only when used ---------- */
+  const WC_PROJECT_ID = "ce7b2d2de4bd6727ec6310c487fb5b09";
+  let wcLoading = null;
+  function loadWalletConnect() {
+    if (!wcLoading) {
+      wcLoading = import("/walletconnect.js").then((m) => m.EthereumProvider.init({
+        projectId: WC_PROJECT_ID,
+        optionalChains: [8453],
+        rpcMap: { 8453: "https://mainnet.base.org" },
+        showQrModal: true,
+        metadata: { name: "Inforbit", description: "Base network analytics", url: "https://inforbit.xyz", icons: ["https://inforbit.xyz/icon-192.png"] }
+      })).then((p) => {
+        const handlers = [];
+        return {
+          request: async (args) => {
+            const r = await p.request(args);
+            return args.method === "eth_chainId" ? "0x" + Number(r).toString(16) : r;
+          },
+          on: (ev, fn) => {
+            /* chainChanged also fires while connecting, which would reload the page: not forwarded */
+            if (ev === "chainChanged") return;
+            p.on(ev, fn);
+            const end = () => resetUI();
+            p.on("disconnect", end);
+            handlers.push([ev, fn], ["disconnect", end]);
+          },
+          removeListener: () => { handlers.splice(0).forEach(([ev, fn]) => p.removeListener(ev, fn)); },
+          open: async () => { if (!p.session) await p.connect(); },
+          hasSession: () => !!p.session,
+          close: () => p.disconnect()
+        };
+      }).catch((e) => { wcLoading = null; throw e; });
     }
-    return [];
+    return wcLoading;
+  }
+  const WC_WALLET = { info: { name: "WalletConnect (mobile wallets)", icon: "", rdns: "walletconnect", uuid: "walletconnect" }, load: loadWalletConnect };
+
+  function getWalletList() {
+    if (wallets.length > 0) return wallets.concat(WC_WALLET);
+    if (window.ethereum) {
+      return [{ info: { name: "Browser wallet", icon: "", rdns: "injected", uuid: "injected" }, provider: window.ethereum }, WC_WALLET];
+    }
+    return [WC_WALLET];
   }
   const walletId = (w) => w.info.rdns || w.info.name;
 
@@ -863,7 +900,13 @@ try {
     closeModal();
     try {
       detachListeners();
-      walletProvider = w.provider;
+      if (w.load) {
+        setStatus("Opening WalletConnect...", "pending");
+        walletProvider = await w.load();
+        await walletProvider.open();
+      } else {
+        walletProvider = w.provider;
+      }
       await walletProvider.request({ method: "eth_requestAccounts" });
       await switchToBase();
       attachListeners();
@@ -884,7 +927,8 @@ try {
 
   async function disconnectWallet() {
     try {
-      await walletProvider.request({
+      if (walletProvider.close) await walletProvider.close();
+      else await walletProvider.request({
         method: "wallet_revokePermissions",
         params: [{ eth_accounts: {} }]
       });
@@ -905,10 +949,12 @@ try {
     const w = getWalletList().find((x) => walletId(x) === saved);
     if (!w) return;
     try {
-      const accounts = await w.provider.request({ method: "eth_accounts" });
-      const chainId = await w.provider.request({ method: "eth_chainId" });
-      if (accounts.length > 0 && chainId === BASE_CHAIN_ID) {
-        walletProvider = w.provider;
+      const p = w.load ? await w.load() : w.provider;
+      if (p.hasSession && !p.hasSession()) return;
+      const accounts = await p.request({ method: "eth_accounts" });
+      const chainId = await p.request({ method: "eth_chainId" });
+      if (accounts.length > 0 && (w.load || chainId === BASE_CHAIN_ID)) {
+        walletProvider = p;
         attachListeners();
         await setupAccount();
       }
