@@ -341,15 +341,13 @@ try {
   }
   @media (max-width: 899px) { .gm-dl { order: 4; flex-direction: row; justify-content: center; width: 100%; gap: 12px; } .gm-dl-card { flex: 1; min-width: 0; max-width: 200px; padding: 12px; } .gm-dl-slot { width: 100%; height: auto; aspect-ratio: 1; } }
   .gm-dl-stage { position: relative; width: 160px; height: 160px; }
-  .gm-dl-qr { display: block; border-radius: 12px; opacity: 0; transition: opacity 0.35s ease; }
+  .gm-dl-qr { display: block; border-radius: 12px; opacity: 0; }
   .gm-dl-stage.done .gm-dl-qr { opacity: 1; }
   .gm-dl-qr { position: relative; z-index: 1; }
-  /* dark theme: light dust first, then the white code opens from the middle (no grey cross-fade) */
-  html[data-theme="dark"] .gm-dl-qr { opacity: 1; clip-path: circle(0% at 50% 50%); transition: clip-path 0.55s ease; }
-  html[data-theme="dark"] .gm-dl-stage.done .gm-dl-qr { clip-path: circle(75% at 50% 50%); }
-  .gm-dl-dust { position: absolute; z-index: 2; left: -30px; top: -40px; width: 220px; height: 260px; pointer-events: none; transition: opacity 0.35s ease; }
+
+  .gm-dl-dust { position: absolute; z-index: 2; left: -30px; top: -40px; width: 220px; height: 260px; pointer-events: none; }
   .gm-dl-stage.done .gm-dl-dust { opacity: 0; }
-  .gm-dl-toggle { position: relative; width: 40px; height: 40px; padding: 10px; border-radius: 12px; background: #fff; color: #1753f2; border: 1px solid #c9d8f7; box-shadow: 0 3px 10px rgba(23,83,242,0.14); transition: transform 0.15s, background 0.25s, color 0.25s; }
+  .gm-dl-toggle { position: relative; width: 40px; height: 40px; padding: 10px; border-radius: 12px; background: #fff; color: #1753f2; border: 1px solid #c9d8f7; box-shadow: 0 3px 10px rgba(23,83,242,0.14); transition: transform 0.15s, background 0.25s, color 0.25s; -webkit-tap-highlight-color: transparent; }
   .gm-dl-toggle svg { display: block; width: 100%; height: 100%; }
   .gm-dl-toggle:hover { transform: translateY(-2px); }
   .gm-dl-toggle[aria-expanded="true"] { background: #1753f2; color: #fff; }
@@ -4394,17 +4392,18 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <script>
-/* QR code that gathers out of dust */
+/* QR code that gathers out of dust: a dome of grain rises from the button, then the code sharpens from the bottom up */
 (function () {
   var btn = document.querySelector(".gm-dl-toggle");
   if (!btn) return;
   var stage = document.querySelector(".gm-dl-stage"), img = stage.querySelector(".gm-dl-qr"), cv = stage.querySelector(".gm-dl-dust");
   var hint = document.querySelector(".gm-dl-hint"), ctx = cv.getContext("2d");
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var W = 220, H = 260, OX = 30, OY = 40, QR = 160, OPEN_MS = 2100, CLOSE_MS = 1300;
-  var parts = null, dpr = 1, step = 2, frame = null, pos = 0, goal = 0, raf = 0, last = 0;
+  var W = 220, H = 260, OX = 30, OY = 40, QR = 160, BASE = OY + QR + 5, CELLS = 41, N = 11000, OPEN_MS = 1350, CLOSE_MS = 850;
+  var parts = null, dpr = 1, frame = null, pos = 0, goal = 0, raf = 0, last = 0;
   function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function smooth(t) { return t * t * (3 - 2 * t); }
+  function gauss() { return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.2832 * Math.random()); }
   function build() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -4413,24 +4412,20 @@ if ("serviceWorker" in navigator) {
     off.width = off.height = n;
     var o = off.getContext("2d");
     o.drawImage(img, 0, 0, n, n);
-    var px = o.getImageData(0, 0, n, n).data;
-    step = dpr >= 1.5 ? 3 : 2;
+    var px = o.getImageData(0, 0, n, n).data, ink = [];
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+      var i = (y * n + x) * 4;
+      if (px[i] + px[i + 1] + px[i + 2] < 384) ink.push(x, y);
+    }
     parts = [];
-    for (var y = 0; y < n; y += step) for (var x = 0; x < n; x += step) {
-      var i = (Math.min(n - 1, y + (step >> 1)) * n + Math.min(n - 1, x + (step >> 1))) * 4;
-      var logo = x > n * 0.39 && x < n * 0.61 && y > n * 0.39 && y < n * 0.61;
-      var cr = px[i], cg = px[i + 1], cb = px[i + 2];
-      if (logo) { if (cr > 225 && cg > 225 && cb > 225) continue; }
-      else { if (cr + cg + cb > 384) continue; cr = cg = cb = 0; }
-      var ang = Math.random() * 6.2832, rad = Math.pow(Math.random(), 0.6);
+    for (var k = 0; k < N; k++) {
+      var j = (Math.random() * ink.length / 2 | 0) * 2;
+      /* a place inside the dome: flat below, round above */
+      var ang = Math.random() * 3.1416, rad = Math.pow(Math.random(), 0.55);
       parts.push({
-        tx: OX * dpr + x, ty: OY * dpr + y,
-        cx: (W / 2 + Math.cos(ang) * rad * 102) * dpr, cy: (OY + 78 + Math.sin(ang) * rad * 80) * dpr,
-        sx: (W / 2 + (Math.random() - 0.5) * 14) * dpr, sy: (OY + QR + 28) * dpr,
-        r: cr, g: cg, b: cb, ink: !logo,
-        d1: Math.random() * 0.14, d2: 0.4 + (1 - y / n) * 0.2 + Math.random() * 0.08,
-        ph: Math.random() * 6.2832, a: 0.6 + Math.random() * 0.4,
-        ex: (Math.random() - 0.5) * 22 * dpr, ey: (Math.random() - 0.5) * 22 * dpr
+        tx: ink[j] / dpr, ty: ink[j + 1] / dpr,
+        du: Math.cos(ang) * rad * 88 + gauss() * 6, dv: Math.sin(ang) * rad * 108 + gauss() * 5,
+        jx: gauss(), jy: gauss(), a: 0.3 + Math.random() * 0.7, d: Math.random() * 0.08, ph: Math.random() * 6.2832
       });
     }
   }
@@ -4438,37 +4433,42 @@ if ("serviceWorker" in navigator) {
     var w = cv.width, h = cv.height, d = frame.data;
     d.fill(0);
     var dark = document.documentElement.getAttribute("data-theme") === "dark";
-    for (var k = 0; k < parts.length; k++) {
-      var p = parts[k];
-      if (t <= p.d1) continue;
-      var u = ease(clamp((t - p.d1) / 0.34)), v = ease(clamp((t - p.d2) / 0.32));
-      var x = p.sx + (p.cx - p.sx) * u, y = p.sy + (p.cy - p.sy) * u;
-      x += (p.tx - x) * v; y += (p.ty - y) * v;
-      var drift = (1 - v) * u * 3.5 * dpr;
-      x = Math.round(x + Math.sin(now / 240 + p.ph) * drift);
-      y = Math.round(y + Math.cos(now / 290 + p.ph * 1.7) * drift);
-      /* on the dark card the dust is light so it can be seen */
-      var mix = dark && p.ink ? 1 : 0;
-      var pr = p.r + (235 - p.r) * mix, pg = p.g + (240 - p.g) * mix, pb = p.b + (245 - p.b) * mix;
-      var size = v > 0.82 ? step : v > 0.4 ? Math.max(1, step - 1) : Math.max(1, Math.round(dpr * 0.9));
-      var alpha = Math.round(255 * (p.a + (1 - p.a) * v) * clamp((t - p.d1) / 0.08));
-      for (var yy = y; yy < y + size; yy++) {
+    var col = dark ? [232, 238, 250] : [17, 17, 19];
+    var grow = 1 - Math.pow(1 - clamp(t / 0.46), 2);          /* dome grows */
+    var morph = smooth(clamp((t - 0.38) / 0.24));             /* dome becomes a haze in the shape of the code */
+    var front = clamp((t - 0.5) / 0.48) * 1.04;               /* sharp part, measured from the bottom */
+    var rows = Math.min(CELLS, Math.floor(front * CELLS)), sharp = rows / CELLS;
+    var size = Math.max(1, Math.round(dpr * 0.9));
+    for (var k = 0; k < parts.length && t > 0; k++) {
+      var p = parts[k], up = 1 - p.ty / QR;
+      if (up < sharp) continue;
+      var spread = clamp((up - front) / 0.4);
+      var g = clamp(grow - p.d * (1 - grow));
+      var x = W / 2 + p.du * g, y = BASE - 4 - p.dv * g;
+      var amp = 0.8 + 6 * spread;
+      var hx = OX + p.tx + p.jx * amp + Math.sin(now / 160 + p.ph) * spread * 1.5;
+      var hy = OY + p.ty + p.jy * amp - 3 * spread;
+      x += (hx - x) * morph; y += (hy - y) * morph;
+      var X = Math.round(x * dpr), Y = Math.round(y * dpr);
+      var alpha = Math.round(255 * Math.min(1, p.a + (1 - spread) * morph * 0.6) * clamp(t / 0.06));
+      for (var yy = Y; yy < Y + size; yy++) {
         if (yy < 0 || yy >= h) continue;
-        for (var xx = x; xx < x + size; xx++) {
+        for (var xx = X; xx < X + size; xx++) {
           if (xx < 0 || xx >= w) continue;
-          var j = (yy * w + xx) * 4;
-          d[j] = pr; d[j + 1] = pg; d[j + 2] = pb; if (alpha > d[j + 3]) d[j + 3] = alpha;
+          var q = (yy * w + xx) * 4;
+          d[q] = col[0]; d[q + 1] = col[1]; d[q + 2] = col[2]; if (alpha > d[q + 3]) d[q + 3] = alpha;
         }
-      }
-      /* two loose grains around each particle make the cloud dense; they vanish as it settles */
-      for (var g = 1; g >= -1 && v < 0.75; g -= 2) {
-        var gx = Math.round(x + g * p.ex * u * (1 - v)), gy = Math.round(y + g * p.ey * u * (1 - v));
-        if (gx < 0 || gy < 0 || gx >= w || gy >= h) continue;
-        var q = (gy * w + gx) * 4, ga = Math.round(alpha * 0.7 * (1 - v / 0.75));
-        if (ga > d[q + 3]) { d[q] = pr; d[q + 1] = pg; d[q + 2] = pb; d[q + 3] = ga; }
       }
     }
     ctx.putImageData(frame, 0, 0);
+    /* the finished rows are the real picture, so the logo and the modules are exact */
+    if (rows > 0) {
+      var s = img.naturalHeight * (1 - sharp), side = QR * dpr;
+      ctx.save();
+      if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(OX * dpr, OY * dpr, side, side, 12 * dpr); ctx.clip(); }
+      ctx.drawImage(img, 0, s, img.naturalWidth, img.naturalHeight - s, OX * dpr, OY * dpr + side * (1 - sharp), side, side * sharp);
+      ctx.restore();
+    }
   }
   function tick(now) {
     var dt = Math.min(50, now - last); last = now;
@@ -4483,8 +4483,9 @@ if ("serviceWorker" in navigator) {
     btn.setAttribute("aria-label", open ? "Hide the QR code" : "Show the QR code");
     hint.textContent = open ? "Scan with your phone camera" : "Click to show the QR code";
     if (reduce) { pos = goal; stage.classList.toggle("done", open); return; }
+    /* draw the first frame before the picture is hidden, so nothing blinks */
+    if (!raf) { paint(pos, performance.now()); last = performance.now(); raf = requestAnimationFrame(tick); }
     stage.classList.remove("done");
-    if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
   }
   btn.addEventListener("click", function () {
     var open = !goal;
