@@ -4399,7 +4399,7 @@ if ("serviceWorker" in navigator) {
   var stage = document.querySelector(".gm-dl-stage"), img = stage.querySelector(".gm-dl-qr"), cv = stage.querySelector(".gm-dl-dust");
   var hint = document.querySelector(".gm-dl-hint"), ctx = cv.getContext("2d");
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var W = 220, H = 260, OX = 30, OY = 40, QR = 160, BASE = OY + QR + 5, CELLS = 41, N = 11000, OPEN_MS = 1350, CLOSE_MS = 850;
+  var W = 220, H = 260, OX = 30, OY = 40, QR = 160, BASE = OY + QR + 5, CELLS = 41, N = 11000, OPEN_MS = 1200, CLOSE_MS = 850;
   var parts = null, dpr = 1, frame = null, pos = 0, goal = 0, raf = 0, last = 0;
   function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function smooth(t) { return t * t * (3 - 2 * t); }
@@ -4434,23 +4434,23 @@ if ("serviceWorker" in navigator) {
     d.fill(0);
     var dark = document.documentElement.getAttribute("data-theme") === "dark";
     var col = dark ? [232, 238, 250] : [17, 17, 19];
-    var grow = 1 - Math.pow(1 - clamp(t / 0.46), 2);          /* dome grows */
-    var morph = smooth(clamp((t - 0.38) / 0.24));             /* dome becomes a haze in the shape of the code */
-    var front = clamp((t - 0.5) / 0.48) * 1.04;               /* sharp part, measured from the bottom */
-    var rows = Math.min(CELLS, Math.floor(front * CELLS)), sharp = rows / CELLS;
+    /* one motion only: every grain flies from the button to its place while the sharp edge sweeps up */
+    var front = (t - 0.3) / 0.7;                              /* sharp part, measured from the bottom */
+    var rows = Math.max(0, Math.min(CELLS, Math.floor(front * CELLS))), sharp = rows / CELLS;
     var size = Math.max(1, Math.round(dpr * 0.9));
     for (var k = 0; k < parts.length && t > 0; k++) {
       var p = parts[k], up = 1 - p.ty / QR;
       if (up < sharp) continue;
-      var spread = clamp((up - front) / 0.4);
-      var g = clamp(grow - p.d * (1 - grow));
-      var x = W / 2 + p.du * g, y = BASE - 4 - p.dv * g;
+      var spread = clamp((up - front) / 0.45);
+      var f = clamp(t / (0.3 + 0.7 * clamp(up)));               /* 1 when the sharp edge reaches this grain */
+      var u = 1 - Math.pow(1 - f, 1.7), bulge = Math.sin(3.1416 * f);
       var amp = 0.8 + 6 * spread;
       var hx = OX + p.tx + p.jx * amp + Math.sin(now / 160 + p.ph) * spread * 1.5;
       var hy = OY + p.ty + p.jy * amp - 3 * spread;
-      x += (hx - x) * morph; y += (hy - y) * morph;
+      var x = W / 2 + (hx - W / 2) * u + p.du * bulge * 0.28;
+      var y = BASE - 4 + (hy - BASE + 4) * u - p.dv * bulge * 0.14;
       var X = Math.round(x * dpr), Y = Math.round(y * dpr);
-      var alpha = Math.round(255 * Math.min(1, p.a + (1 - spread) * morph * 0.6) * clamp(t / 0.06));
+      var alpha = Math.round(255 * Math.min(1, p.a + (1 - spread) * u * 0.6) * clamp(t / 0.06));
       for (var yy = Y; yy < Y + size; yy++) {
         if (yy < 0 || yy >= h) continue;
         for (var xx = X; xx < X + size; xx++) {
