@@ -149,7 +149,7 @@ try {
   html[data-theme="dark"] .pz { --pz-ts: #c9dcff; --pz-ts-hot: #ffffff; --pz-tfx: drop-shadow(0 0 1.2px rgba(6,10,22,0.95)) drop-shadow(0 0 1.2px rgba(6,10,22,0.8)); --pz-a: #202b45; --pz-b: #121a2c; --pz-ink: #a9b9dc; --pz-edge: #04060b; --pz-hi: rgba(255,255,255,0.13); --pz-shade: rgba(0,0,0,0.4); --pz-numfill: #16203a; --pz-halo: rgba(60,110,255,0.28); --pz-shadow: rgba(0,0,0,0.75); }
   html[data-theme="dark"] .pz-disc { box-shadow: 0 0 60px 10px rgba(255,255,255,0.22); background: conic-gradient(from 270deg, rgba(23,83,242,0) 0deg, rgba(23,83,242,0.06) 31deg, rgba(23,83,242,0.2) 90deg, rgba(23,83,242,0.33) 104deg, rgba(23,83,242,0.68) 160deg, #1753f2 180deg, #1753f2 360deg), radial-gradient(circle at 50% 50%, #f2f4fa 0%, #dae1f4 100%); }
   html[data-theme="dark"] .pz-caption { color: #6d9bff; }
-  @media (max-width: 1099px) {
+  @media (max-width: 899px) {
     .stage { display: flex; flex-direction: column; align-items: stretch; min-height: 0; gap: 12px; }
     .pz-wrap { order: 1; }
     .pz-menu { display: block; order: 2; }
@@ -269,8 +269,8 @@ try {
   .pz-wrap { width: min(1000px, 100%); }
   .stage.in-view .pz-wrap { width: 100%; max-width: 1400px; }
   .stage > .wrap { position: fixed; top: 16px; right: 16px; zoom: 0.85; width: auto; max-width: none; margin: 0; z-index: 20; }
-  @media (min-width: 1100px) { .dash > .d-top:first-child, .wc-head { padding-right: 104px; } }
-  @media (max-width: 1099px) {
+  @media (min-width: 900px) { .dash > .d-top:first-child, .wc-head { padding-right: 104px; } }
+  @media (max-width: 899px) {
     .stage { justify-content: flex-start; align-items: stretch; }
     .stage > .wrap { position: static; order: -1; zoom: 1; width: 100%; margin: 0; }
     .stage > .wrap .topbar { margin: 0; }
@@ -321,7 +321,7 @@ try {
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet">
 <style>
   /* Phone menu: readable font instead of small caps */
-  @media (max-width: 1099px) {
+  @media (max-width: 899px) {
     .pz-menu li { font-family: Inter, Arial, sans-serif; font-variant: normal; font-weight: 600; font-size: clamp(12px, 3.6vw, 16px); white-space: nowrap; line-height: 1.4; padding: 10px 6px; letter-spacing: -0.2px; }
     .pz-menu li .pz-n { min-width: 0; margin-right: -0.08em; }
   }
@@ -335,11 +335,11 @@ try {
   html[data-theme="dark"] .gm-dl-card { background: #131c2f; border-color: #263554; box-shadow: none; }
   html[data-theme="dark"] .gm-dl-slot { border-color: #2c5bc4; color: #9db0d3; }
   .stage.in-view .gm-dl { display: none; }
-  @media (min-width: 1100px) {
-    .stage:not(.in-view) { flex-direction: row; gap: 110px; }
-    .stage:not(.in-view) .pz-wrap { width: min(1000px, calc(100% - 330px)); }
+  @media (min-width: 900px) {
+    .stage:not(.in-view) { flex-direction: row; gap: clamp(36px, 7vw, 110px); }
+    .stage:not(.in-view) .pz-wrap { width: min(1000px, calc(100% - 220px - clamp(36px, 7vw, 110px))); }
   }
-  @media (max-width: 1099px) { .gm-dl { order: 4; flex-direction: row; justify-content: center; width: 100%; gap: 12px; } .gm-dl-card { flex: 1; min-width: 0; max-width: 200px; padding: 12px; } .gm-dl-slot { width: 100%; height: auto; aspect-ratio: 1; } }
+  @media (max-width: 899px) { .gm-dl { order: 4; flex-direction: row; justify-content: center; width: 100%; gap: 12px; } .gm-dl-card { flex: 1; min-width: 0; max-width: 200px; padding: 12px; } .gm-dl-slot { width: 100%; height: auto; aspect-ratio: 1; } }
   .gm-dl-stage { position: relative; width: 160px; height: 160px; }
   .gm-dl-qr { display: block; border-radius: 12px; opacity: 0; transition: opacity 0.35s ease; }
   .gm-dl-stage.done .gm-dl-qr { opacity: 1; }
@@ -361,7 +361,7 @@ try {
   .gm-dl-hint { margin: 0; font-size: 12px; text-align: center; color: #4a5878; }
   .gm-dl-btn { display: none; width: 100%; text-align: center; padding: 12px 8px; border-radius: 12px; background: #1753f2; color: #fff; font: 600 14px Inter, Arial, sans-serif; text-decoration: none; }
   html[data-theme="dark"] a.gm-dl-btn { color: #fff; }
-  @media (max-width: 1099px) {
+  @media (max-width: 899px) {
     .gm-dl-stage, .gm-dl-toggle, .gm-dl-hint { display: none; }
     .gm-dl { flex-wrap: wrap; }
     .gm-dl-head { width: 100%; }
