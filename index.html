@@ -4392,105 +4392,130 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 <script>
-/* QR code that gathers out of dust: a dome of grain rises from the button, then the code sharpens from the bottom up */
+/* QR code that gathers out of dust. The numbers below were measured frame by frame (30 fps) from the reference video. */
 (function () {
   var btn = document.querySelector(".gm-dl-toggle");
   if (!btn) return;
   var stage = document.querySelector(".gm-dl-stage"), img = stage.querySelector(".gm-dl-qr"), cv = stage.querySelector(".gm-dl-dust");
   var hint = document.querySelector(".gm-dl-hint"), ctx = cv.getContext("2d");
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var W = 220, H = 260, OX = 30, OY = 40, QR = 160, BASE = OY + QR + 5, CELLS = 41, N = 11000, OPEN_MS = 1200, CLOSE_MS = 850;
-  var parts = null, dpr = 1, frame = null, pos = 0, goal = 0, raf = 0, last = 0;
-  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function smooth(t) { return t * t * (3 - 2 * t); }
+  var W = 220, H = 260, OX = 30, OY = 40, QR = 160, N = 15000, FPS = 30;
+  var MS = QR * 33 / 41, MX = OX + QR * 4 / 41, MY = OY + QR * 4 / 41;   /* the modules inside the white border */
+  /* per frame: left, right, top, bottom (in module-box units), amount of dust, sharp rows of 21, shape (0 cloud, 1 square) */
+  var OPEN = [[40,59,103,109,1,0,0],[31,64,96,109,3,0,0],[28,66,93,109,4,0,0],[26,70,89,109,6,0,0],[23,75,86,109,9,0,0],[20,79,82,109,12,0,0],[16,82,79,109,16,0,0],[13,85,76,109,21,0,0],[9,89,72,109,26,0,0],[6,92,68,109,31,0,0],[3,95,64,109,36,0,0],[0,97,60,109,41,0,0],[-3,99,55,108,47,0,0],[-5,101,50,108,52,0,0],[-6,103,45,108,61,0,0.05],[-6,104,43,108,64,0,0.12],[-6,104,39,107,71,0,0.25],[-6,104,37,107,73,0,0.4],[-6,105,30,106,85,0,0.55],[-6,105,25,105,90,0.5,0.7],[-6,105,21,104,96,1.5,0.82],[-6,105,16,102,99,2,0.9],[-6,105,12,101,100,3,0.96],[-6,105,7,101,100,3.5,1],[-6,105,3,101,100,4.5,1],[-6,105,0,101,100,6,1],[-6,105,-3,101,100,7,1],[-6,105,-5,101,100,8.5,1],[-5,105,-6,101,100,10,1],[-5,105,-7,101,100,11,1],[-5,104,-7,101,100,12,1],[-3,103,-6,101,100,13.5,1],[-3,103,-6,101,100,14,1],[-2,102,-5,101,100,14.5,1],[-1,101,-4,101,100,16,1],[0,100,-2,101,100,17,1],[0,100,-1,101,100,18.5,1],[0,100,0,101,100,19.5,1],[0,100,0,101,100,20.5,1]];
+  var CLOSE = [[0,100,0,101,100,22.5,1],[0,100,-2,101,100,20,1],[-1,101,-4,101,100,19,1],[-3,102,-6,101,100,17,1],[-4,104,-7,101,100,14.5,1],[-5,105,-7,101,100,14,1],[-6,105,-5,101,100,12,1],[-6,105,-1,101,100,10,1],[-6,105,5,101,100,8,1],[-6,105,12,101,95,6,0.8],[-6,105,20,103,92,3,0.55],[-6,105,27,106,85,0.5,0.3],[-7,105,34,107,76,0,0.1],[-6,104,42,108,66,0,0],[-5,102,48,108,56,0,0],[-2,99,56,108,47,0,0],[2,95,63,109,37,0,0],[8,90,70,109,28,0,0],[14,85,77,109,19,0,0],[19,79,82,109,13,0,0],[25,71,88,109,7,0,0],[31,65,95,109,3,0,0],[44,56,104,109,1,0,0],[49,51,108,109,0,0,0]];
+  var lag = null, parts = null, dpr = 1, frame = null, table = OPEN, pos = 0, dir = 1, open = false, raf = 0, last = 0;
   function gauss() { return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.2832 * Math.random()); }
+  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function build() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     frame = ctx.createImageData(cv.width, cv.height);
-    var n = Math.round(QR * dpr), off = document.createElement("canvas");
+    var n = 328, off = document.createElement("canvas");
     off.width = off.height = n;
     var o = off.getContext("2d");
     o.drawImage(img, 0, 0, n, n);
     var px = o.getImageData(0, 0, n, n).data, ink = [];
     for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
       var i = (y * n + x) * 4;
-      if (px[i] + px[i + 1] + px[i + 2] < 384) ink.push(x, y);
+      if (px[i] + px[i + 1] + px[i + 2] < 384) ink.push(x / n * QR + OX, y / n * QR + OY);
     }
     parts = [];
     for (var k = 0; k < N; k++) {
+      var ca, cv_;
+      if (Math.random() < 0.1) { ca = gauss() * 0.22; cv_ = clamp(0.32 + gauss() * 0.17); }          /* darker heart */
+      else do { ca = Math.random() * 2 - 1; cv_ = Math.random(); }
+        while (Math.pow(Math.abs(ca), 2.4) + Math.pow(Math.abs(cv_ - 0.4) / (cv_ > 0.4 ? 0.6 : 0.4), 2.2) > 1);   /* bushy cloud */
+      var sa, sv;
+      do { sa = Math.random() * 2 - 1; sv = Math.random(); } while (Math.pow(Math.abs(sa), 7) + Math.pow(Math.abs(2 * sv - 1), 7) > 1);
       var j = (Math.random() * ink.length / 2 | 0) * 2;
-      /* a place inside the dome: flat below, round above */
-      var ang = Math.random() * 3.1416, rad = Math.pow(Math.random(), 0.55);
-      parts.push({
-        tx: ink[j] / dpr, ty: ink[j + 1] / dpr,
-        du: Math.cos(ang) * rad * 88 + gauss() * 6, dv: Math.sin(ang) * rad * 108 + gauss() * 5,
-        jx: gauss(), jy: gauss(), a: 0.3 + Math.random() * 0.7, d: Math.random() * 0.08, ph: Math.random() * 6.2832
-      });
+      parts.push({ ca: ca, cv: cv_, sa: sa, sv: sv, jx: gauss(), jy: gauss(), neck: Math.random(),
+        tx: ink[j], ty: ink[j + 1], a: 0.2 + Math.random() * Math.random() * 0.8, id: Math.random() });
     }
+    /* each module gets its own small delay, so the code forms in patches and not along a straight line */
+    lag = [];
+    for (var m = 0; m < 33 * 33; m++) lag.push((Math.random() - 0.5) * 0.2);
   }
-  function paint(t, now) {
+  function sample(t) {
+    var i = Math.min(table.length - 1, Math.floor(t)), j = Math.min(table.length - 1, i + 1), f = t - i;
+    return table[i].map(function (v, k) { return v + (table[j][k] - v) * f; });
+  }
+  function paint() {
+    var s = sample(pos), x0 = MX + MS * s[0] / 100, x1 = MX + MS * s[1] / 100, y0 = MY + MS * s[2] / 100, y1 = MY + MS * s[3] / 100;
+    var amount = s[4] / 100, front = s[5] / 21, q = s[6];
     var w = cv.width, h = cv.height, d = frame.data;
+    var col = document.documentElement.getAttribute("data-theme") === "dark" ? [232, 238, 250] : [20, 20, 22];
+    var size = Math.max(1, Math.round(dpr * 0.85)), cx = (x0 + x1) / 2, rx = (x1 - x0) / 2, hh = y1 - y0;
     d.fill(0);
-    var dark = document.documentElement.getAttribute("data-theme") === "dark";
-    var col = dark ? [232, 238, 250] : [17, 17, 19];
-    /* one motion only: every grain flies from the button to its place while the sharp edge sweeps up */
-    var front = (t - 0.3) / 0.7;                              /* sharp part, measured from the bottom */
-    var rows = Math.max(0, Math.min(CELLS, Math.floor(front * CELLS))), sharp = rows / CELLS;
-    var size = Math.max(1, Math.round(dpr * 0.9));
-    for (var k = 0; k < parts.length && t > 0; k++) {
-      var p = parts[k], up = 1 - p.ty / QR;
-      if (up < sharp) continue;
-      var spread = clamp((up - front) / 0.45);
-      var f = clamp(t / (0.3 + 0.7 * clamp(up)));               /* 1 when the sharp edge reaches this grain */
-      var u = 1 - Math.pow(1 - f, 1.7), bulge = Math.sin(3.1416 * f);
-      var amp = 0.8 + 6 * spread;
-      var hx = OX + p.tx + p.jx * amp + Math.sin(now / 160 + p.ph) * spread * 1.5;
-      var hy = OY + p.ty + p.jy * amp - 3 * spread;
-      var x = W / 2 + (hx - W / 2) * u + p.du * bulge * 0.28;
-      var y = BASE - 4 + (hy - BASE + 4) * u - p.dv * bulge * 0.14;
-      var X = Math.round(x * dpr), Y = Math.round(y * dpr);
-      var alpha = Math.round(255 * Math.min(1, p.a + (1 - spread) * u * 0.6) * clamp(t / 0.06));
+    for (var k = 0; k < parts.length; k++) {
+      var p = parts[k];
+      if (p.id > amount) continue;
+      var fuzz = 5 - 1.6 * q;
+      var x = cx + rx * (p.ca + (p.sa - p.ca) * q) * 1.05 + p.jx * fuzz * Math.min(1, rx / 40);
+      var y = y1 - hh * (p.cv + (p.sv - p.cv) * q) * 1.03 + p.jy * fuzz * Math.min(1, hh / 40);
+      var faint = 1;
+      if (p.neck < 0.015 && q < 0.9 && amount > 0.15) {        /* thin stem under the cloud */
+        x = W / 2 + p.jx * (1.5 + 4 * p.cv); y = y1 + 9 - p.cv * 22; faint = 0.45;
+      }
+      var near = 0;
+      if (front > 0) {
+        var up = (MY + MS - p.ty) / MS;
+        var col_ = Math.floor((p.tx - MX) / MS * 33), row_ = Math.floor((p.ty - MY) / MS * 33);
+        if (up < front + (lag[row_ * 33 + col_] || 0)) continue; /* this module is already sharp */
+        near = clamp(1 - (up - front) / 0.42);                  /* grains just above the edge already sketch the code */
+        var blur = 0.6 + 5 * (1 - near);
+        x += (p.tx + p.jx * blur - x) * near;
+        y += (p.ty + p.jy * blur - y) * near;
+      }
+      var X = Math.round(x * dpr), Y = Math.round(y * dpr), alpha = Math.round(255 * faint * Math.min(1, p.a + 0.55 * near));
       for (var yy = Y; yy < Y + size; yy++) {
         if (yy < 0 || yy >= h) continue;
         for (var xx = X; xx < X + size; xx++) {
           if (xx < 0 || xx >= w) continue;
-          var q = (yy * w + xx) * 4;
-          d[q] = col[0]; d[q + 1] = col[1]; d[q + 2] = col[2]; if (alpha > d[q + 3]) d[q + 3] = alpha;
+          var o = (yy * w + xx) * 4;
+          d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; if (alpha > d[o + 3]) d[o + 3] = alpha;
         }
       }
     }
     ctx.putImageData(frame, 0, 0);
-    /* the finished rows are the real picture, so the logo and the modules are exact */
-    if (rows > 0) {
-      var s = img.naturalHeight * (1 - sharp), side = QR * dpr;
+    if (front > 0) {                                            /* finished modules are the real picture */
+      var side = QR * dpr;
       ctx.save();
       if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(OX * dpr, OY * dpr, side, side, 12 * dpr); ctx.clip(); }
-      ctx.drawImage(img, 0, s, img.naturalWidth, img.naturalHeight - s, OX * dpr, OY * dpr + side * (1 - sharp), side, side * sharp);
+      if (front >= 1.04) ctx.drawImage(img, OX * dpr, OY * dpr, side, side);
+      else {
+        var cell = img.naturalWidth / 41, step = side / 41;
+        for (var r = 0; r < 33; r++) for (var c = 0; c < 33; c++) {
+          if ((32.5 - r) / 33 >= front + lag[r * 33 + c]) continue;
+          ctx.drawImage(img, (c + 4) * cell, (r + 4) * cell, cell, cell, OX * dpr + (c + 4) * step, OY * dpr + (r + 4) * step, step + 0.5, step + 0.5);
+        }
+      }
       ctx.restore();
     }
   }
   function tick(now) {
-    var dt = Math.min(50, now - last); last = now;
-    pos = goal ? Math.min(1, pos + dt / OPEN_MS) : Math.max(0, pos - dt / CLOSE_MS);
-    paint(pos, now);
-    if (pos !== goal) raf = requestAnimationFrame(tick);
-    else { raf = 0; if (goal) stage.classList.add("done"); }
+    var step = Math.min(50, now - last) * FPS / 1000, end = table.length - 1; last = now;
+    pos = Math.max(0, Math.min(end, pos + dir * step));
+    paint();
+    if (dir > 0 ? pos < end : pos > 0) raf = requestAnimationFrame(tick);
+    else { raf = 0; if (open) stage.classList.add("done"); else ctx.clearRect(0, 0, cv.width, cv.height); }
   }
-  function set(open) {
-    goal = open ? 1 : 0;
+  function set(next) {
+    open = next;
     btn.setAttribute("aria-expanded", String(open));
     btn.setAttribute("aria-label", open ? "Hide the QR code" : "Show the QR code");
     hint.textContent = open ? "Scan with your phone camera" : "Click to show the QR code";
-    if (reduce) { pos = goal; stage.classList.toggle("done", open); return; }
-    /* draw the first frame before the picture is hidden, so nothing blinks */
-    if (!raf) { paint(pos, performance.now()); last = performance.now(); raf = requestAnimationFrame(tick); }
+    if (reduce) { stage.classList.toggle("done", open); return; }
+    if (raf) { dir = -dir; return; }                            /* clicked while moving: run it backwards */
+    table = open ? OPEN : CLOSE; pos = 0; dir = 1; last = performance.now();
+    paint();
     stage.classList.remove("done");
+    raf = requestAnimationFrame(tick);
   }
   btn.addEventListener("click", function () {
-    var open = !goal;
-    if (parts || reduce) { set(open); return; }
-    img.decode().then(function () { build(); set(open); }).catch(function () { stage.classList.add("done"); });
+    var next = !open;
+    if (parts || reduce) { set(next); return; }
+    img.decode().then(function () { build(); set(next); }).catch(function () { stage.classList.add("done"); });
   });
 })();
 </script>
